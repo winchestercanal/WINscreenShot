@@ -4,6 +4,15 @@ namespace WINsnap.Core.Annotations;
 
 public enum TextFlow { Left, Center }
 
+/// <param name="Halo">Cor do contorno que mantém o texto legível sobre fotos.</param>
+public sealed record TextLook(int Weight, bool Condensed, int? Halo)
+{
+    public static readonly TextLook Plain = new(400, false, null);
+}
+
+/// <summary>Cor das letras do original e quanto apagar em volta delas.</summary>
+public sealed record LetterInk(int Color, int Tolerance, int Grow);
+
 /// <summary>Parágrafo traduzido sobre a imagem: o original é apagado e o texto novo se ajusta à caixa.</summary>
 /// <param name="Cover">Linhas do original que somem; não acompanham a caixa quando ela é movida.</param>
 /// <param name="MaxFontSize">Tamanho da letra original, em pixels. O texto só diminui a partir daqui.</param>
@@ -11,6 +20,10 @@ public enum TextFlow { Left, Center }
 public sealed record TranslationAnnotation(Guid Id, ToolStyle Style, double Scale, RectD Box, ImmutableList<RectD> Cover, string Text, double MaxFontSize, TextFlow Flow, int Lines)
     : Annotation(Id, ToolKind.Translation, Style, Scale)
 {
+    public TextLook Look { get; init; } = TextLook.Plain;
+    /// <summary>Apaga só as letras dentro de <see cref="Cover"/>, para manter a foto entre elas. Nulo apaga tudo.</summary>
+    public LetterInk? Letters { get; init; }
+
     public override RectD Bounds => Box;
     public override bool IsMeaningful => Box.Width >= 1 && Box.Height >= 1;
     public override bool HitTest(PointD p, double tolerance) => Box.Inflate(tolerance).Contains(p);

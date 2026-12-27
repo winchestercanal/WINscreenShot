@@ -137,6 +137,9 @@
   <data name="TranslationConsent" xml:space="preserve"><value>O texto abaixo sairá deste PC e será enviado para {0}. A imagem nunca é enviada. Oculte antes o que não quiser enviar.</value></data>
   <data name="TranslationAllow" xml:space="preserve"><value>Permitir e traduzir</value></data>
   <data name="HeadingTranslation" xml:space="preserve"><value>Tradução</value></data>
+  <data name="HeadingOriginalHint" xml:space="preserve"><value>Original (clique para corrigir)</value></data>
+  <data name="TranslateCorrections" xml:space="preserve"><value>Traduzir correções</value></data>
+  <data name="TipTranslateCorrections" xml:space="preserve"><value>Traduz só o que você corrigiu (Enter no campo)</value></data>
   <data name="HeadingOriginal" xml:space="preserve"><value>Original</value></data>
   <data name="CopyTranslation" xml:space="preserve"><value>Copiar tradução</value></data>
   <data name="CopyOriginal" xml:space="preserve"><value>Copiar original</value></data>

@@ -21,12 +21,21 @@ public sealed class TranslationFlow(SettingsStore settings, TranslatorFactory tr
     /// <summary>O que estava oculto quando a tradução foi feita.</summary>
     private IReadOnlyList<RectD> _covered = [];
 
+    /// <summary>Correções do usuário nesta captura, pelo texto que o OCR leu.</summary>
+    private readonly Dictionary<string, string> _corrections = [];
+    /// <summary>O que já foi traduzido nesta captura: corrigir um parágrafo não gasta a cota com os outros.</summary>
+    private readonly Dictionary<(string Translator, string Target, string Text), string> _known = [];
+    private Reading? _last;
+
+    private sealed record Reading(PixelRect Area, IReadOnlyList<RectD> Covered, bool Partial, IReadOnlyList<TextBlock> Blocks);
+
     public bool IsRunning => _running is not null;
 
     /// <param name="read">Lê o texto da área, sem o que estiver oculto.</param>
     /// <param name="hidden">A área com as ocultações aplicadas.</param>
+    /// <param name="corrected">Só os textos mudaram: não lê a imagem de novo, a menos que a área ou as ocultações sejam outras.</param>
     /// <returns>true se a tradução terminou.</returns>
-    public async Task<bool> RunAsync(OverlaySession session, Func<PixelRect, Task<OcrResult>> read, Func<PixelRect, Task<PixelBuffer>> hidden)
+    public async Task<bool> RunAsync(OverlaySession session, Func<PixelRect, Task<OcrResult>> read, Func<PixelRect, Task<PixelBuffer>> hidden, bool corrected = false)
     {
         Cancel();
         if (session.Selection is not { } area) return false;
@@ -36,12 +45,19 @@ public sealed class TranslationFlow(SettingsStore settings, TranslatorFactory tr
         try
         {
             if (translators.Create(settings.Current) is not { } translator) return Show(new(TranslationPhase.Setup, [], []));
-            bool partial = session.Text is { HasSelection: true };
-            var text = partial ? session.Text!.SelectedResult : await read(area);
+            var covered = Covered(session);
+            if (!corrected || _last is not { } last || last.Area != area || !last.Covered.SequenceEqual(covered))
+            {
+                bool selected = session.Text is { HasSelection: true };
+                var text = selected ? session.Text!.SelectedResult : await read(area);
+                covered = Covered(session);
+                last = new(area, covered, selected, TextBlocks.Group(text, covered));
+            }
             var image = await hidden(area);
             cancel.ThrowIfCancellationRequested();
-            var covered = Covered(session);
-            blocks = TextBlocks.Group(text, covered);
+            _last = last;
+            bool partial = last.Partial;
+            blocks = Corrected(last.Blocks);
             if (blocks.Count == 0) return Show(new(TranslationPhase.Empty, [], []));
 
             if (await translator.GetOnlineDestinationAsync(cancel) is { } destination && !settings.Current.OnlineConsent.Contains(destination))
@@ -49,15 +65,24 @@ public sealed class TranslationFlow(SettingsStore settings, TranslatorFactory tr
 
             Show(new(TranslationPhase.Translating, blocks, [], translator.Name));
             long start = Stopwatch.GetTimestamp();
-            var result = await translator.TranslateAsync([.. blocks.Select(b => b.Text)], Language.Find(settings.Current.TranslationTarget), cancel);
+            var target = Language.Find(settings.Current.TranslationTarget);
+            string[] missing = [.. blocks.Select(b => b.Text).Where(t => t.Length > 0 && !_known.ContainsKey(Key(t))).Distinct()];
+            if (missing.Length > 0)
+            {
+                var result = await translator.TranslateAsync(missing, target, cancel);
+                foreach (var (text, translation) in missing.Zip(result.Texts)) _known[Key(text)] = translation;
+            }
             cancel.ThrowIfCancellationRequested();
+            string[] texts = [.. blocks.Select(b => b.Text.Length == 0 ? "" : _known[Key(b.Text)])];
             double translated = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            var drawn = TranslationLayout.Build(image, area, blocks, result.Texts, p => MonitorLayout.At(session.Monitors, new((int)p.X, (int)p.Y)).Scale);
+            var drawn = TranslationLayout.Build(image, area, blocks, texts, p => MonitorLayout.At(session.Monitors, new((int)p.X, (int)p.Y)).Scale);
             session.PutTranslations(drawn, !partial);
             (_drawn, _covered) = ([.. session.Annotations.Visible.OfType<TranslationAnnotation>()], covered);
-            Log.Info($"Tradução de {blocks.Count} blocos em {translated:0} ms, desenho preparado em {Stopwatch.GetElapsedTime(start).TotalMilliseconds - translated:0} ms");
-            Show(new(TranslationPhase.Done, blocks, result.Texts, translator.Name));
+            Log.Info($"Tradução de {missing.Length} blocos em {translated:0} ms, desenho preparado em {Stopwatch.GetElapsedTime(start).TotalMilliseconds - translated:0} ms");
+            Show(new(TranslationPhase.Done, blocks, texts, translator.Name));
             return true;
+
+            (string, string, string) Key(string text) => (translator.Name, target.Code, text);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { return false; }
         catch (TranslationException e)
@@ -89,9 +114,21 @@ public sealed class TranslationFlow(SettingsStore settings, TranslatorFactory tr
         _running = null;
     }
 
+    /// <param name="read">O texto como o OCR leu.</param>
+    public void Correct(string read, string text) => _corrections[read] = text.Trim();
+
+    public IReadOnlyList<TextBlock> Corrected(IReadOnlyList<TextBlock> blocks) =>
+        [.. blocks.Select(b => _corrections.TryGetValue(b.Read, out var text) ? b with { Text = text } : b)];
+
+    /// <summary>O próximo pedido traduz tudo de novo.</summary>
+    public void Refresh() => _known.Clear();
+
     public void Forget()
     {
         Cancel();
+        _corrections.Clear();
+        _known.Clear();
+        _last = null;
         (_drawn, _covered) = ([], []);
     }
 

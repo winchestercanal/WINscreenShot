@@ -28,6 +28,8 @@ public sealed class OverlayPresenter(SettingsStore settings)
     public event Action<Key, ModifierKeys>? KeyPressed;
     public event Action<OverlayAction>? ActionRequested;
     public event Action<TranslationAction>? TranslationRequested;
+    /// <summary>O usuário corrigiu um texto lido: leitura e correção.</summary>
+    public event Action<string, string>? OriginalCorrected;
 
     /// <returns>false se a tecla não aciona nenhuma ferramenta.</returns>
     public bool SelectToolByKey(Key key) => _toolbar?.SelectByKey(key) == true;
@@ -59,7 +61,7 @@ public sealed class OverlayPresenter(SettingsStore settings)
             _session = session;
             var toolbar = _toolbar = new ToolbarViewModel(session, a => ActionRequested?.Invoke(a));
             session.Changed += toolbar.Refresh;
-            var translation = _translation = new TranslationPanelViewModel(session, settings, a => TranslationRequested?.Invoke(a));
+            var translation = _translation = new TranslationPanelViewModel(session, settings, a => TranslationRequested?.Invoke(a), (read, text) => OriginalCorrected?.Invoke(read, text));
             session.Changed += translation.Refresh;
         }
         var frames = session.Screen.Frames;

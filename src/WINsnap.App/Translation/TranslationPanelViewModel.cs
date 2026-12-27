@@ -7,7 +7,20 @@ using WINsnap.Core.Translation;
 
 namespace WINsnap.App.Translation;
 
-public enum TranslationAction { Again, Allow, Configure, ToggleOnImage, CopyOriginal, CopyTranslation }
+public enum TranslationAction { Again, Allow, Configure, ToggleOnImage, Correct, CopyOriginal, CopyTranslation }
+
+/// <summary>Um parágrafo lido, que o usuário pode corrigir.</summary>
+public sealed class OriginalText(string read, string text, Action<OriginalText> changed) : ObservableObject
+{
+    private string _text = text;
+
+    public string Read => read;
+    public string Text
+    {
+        get => _text;
+        set { if (SetProperty(ref _text, value)) changed(this); }
+    }
+}
 
 /// <summary>Painel com o original e a tradução ao lado da captura.</summary>
 public sealed partial class TranslationPanelViewModel : ObservableObject
@@ -15,16 +28,19 @@ public sealed partial class TranslationPanelViewModel : ObservableObject
     private readonly OverlaySession _session;
     private readonly SettingsStore _settings;
     private readonly Action<TranslationAction> _run;
+    private readonly Action<string, string> _correct;
     private TranslationState? _shown;
 
-    public TranslationPanelViewModel(OverlaySession session, SettingsStore settings, Action<TranslationAction> run)
+    public TranslationPanelViewModel(OverlaySession session, SettingsStore settings, Action<TranslationAction> run, Action<string, string> correct)
     {
-        (_session, _settings, _run) = (session, settings, run);
+        (_session, _settings, _run, _correct) = (session, settings, run, correct);
         Refresh();
     }
 
     [ObservableProperty] private string? _status;
-    [ObservableProperty] private string? _original;
+    [ObservableProperty] private IReadOnlyList<OriginalText> _originals = [];
+    /// <summary>Há correções ainda não traduzidas.</summary>
+    [ObservableProperty] private bool _hasCorrections;
     [ObservableProperty] private string? _translated;
     [ObservableProperty] private string _provider = "";
     [ObservableProperty] private bool _isWorking;
@@ -60,10 +76,27 @@ public sealed partial class TranslationPanelViewModel : ObservableObject
         NeedsSetup = s.Phase == TranslationPhase.Setup;
         CanRepeat = s.Phase is TranslationPhase.Done or TranslationPhase.Failed or TranslationPhase.Empty;
         IsDone = s.Phase == TranslationPhase.Done;
-        Original = s.Original;
+        // Manter os mesmos campos enquanto a tradução anda não tira o cursor do lugar.
+        if (!s.Blocks.Select(b => b.Read).SequenceEqual(Originals.Select(o => o.Read))) Originals = [.. s.Blocks.Select(b => new OriginalText(b.Read, b.Text, OnCorrected))];
+        ShowCorrections();
         HasOriginal = s.Blocks.Count > 0;
         Translated = s.Translated;
         Provider = s.Provider is { } p ? string.Format(Texts.TranslatedBy, p) : "";
+    }
+
+    private void OnCorrected(OriginalText original)
+    {
+        _correct(original.Read, original.Text);
+        foreach (var same in Originals.Where(o => o.Read == original.Read)) same.Text = original.Text;
+        ShowCorrections();
+    }
+
+    private void ShowCorrections() => HasCorrections = CanRepeat && Originals.Zip(_session.Translation.Blocks).Any(p => p.First.Text.Trim() != p.Second.Text);
+
+    /// <summary>Enter em um campo corrigido.</summary>
+    public void Submit()
+    {
+        if (HasCorrections) _run(TranslationAction.Correct);
     }
 
     [RelayCommand]

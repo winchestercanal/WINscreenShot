@@ -31,6 +31,15 @@ public partial class TranslationPanel : UserControl
         set => SetValue(BoxHeightProperty, value);
     }
 
+    public void Submit() => (DataContext as TranslationPanelViewModel)?.Submit();
+
+    /// <summary>Cada campo ficaria com a roda do mouse para si; quem rola é a lista.</summary>
+    private void OnOriginalsWheel(object sender, MouseWheelEventArgs e)
+    {
+        Originals.ScrollToVerticalOffset(Originals.VerticalOffset - e.Delta / 2.5);
+        e.Handled = true;
+    }
+
     public void ApplyTheme() => BarTheme.Apply(Resources);
 
     private (DipRect Selection, DipRect Toolbar, double Width, double Height) _around;

@@ -176,6 +176,7 @@ public sealed class OverlayWindow : Window
             if (!done) return; // o campo trata a digitação, inclusive Ctrl+C e Ctrl+Z
             e.Handled = true;
             LeaveTextBox();
+            if (key == Key.Enter && _translation.IsAncestorOf(box)) _translation.Submit();
             if (box == _text) _session?.Edit(a => a.FinishText());
             return;
         }

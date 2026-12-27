@@ -18,34 +18,56 @@ public sealed class PaddleOcrEngine : IOcrEngine
 {
     private const long SmallArea = 1_000_000;
     private const int MaxSide = 4000;
+    private const double CoarseSide = 700, SureScore = 0.7;
+    /// <summary>Quanto a caixa do modelo é mais alta que as letras.</summary>
+    private const double BoxSlack = 1.45;
     private static readonly string Models = Path.Combine(AppContext.BaseDirectory, "models", "v5");
     private readonly SemaphoreSlim _gate = new(1);
 
     public IReadOnlyList<string> InstalledLanguages => ["pt", "en"];
 
-    public async Task<OcrResult> RecognizeAsync(PixelBuffer image)
+    public async Task<OcrResult> RecognizeAsync(PixelBuffer image) => (await RunAsync(image, false))[0];
+
+    /// <summary>
+    /// Para títulos e texto sobre fotos: uma leitura reduzida, porque o modelo não enxerga letras muito grandes, e a normal.
+    /// Sobre textura as caixas são ajustadas às letras, e o que foi lido com pouca certeza fica de fora.
+    /// </summary>
+    public async Task<(OcrResult Coarse, OcrResult Fine)> RecognizeStyledAsync(PixelBuffer image)
+    {
+        var both = await RunAsync(image, true);
+        return (both[0], both[1]);
+    }
+
+    private async Task<OcrResult[]> RunAsync(PixelBuffer image, bool styled)
     {
         await _gate.WaitAsync();
-        try { return await Task.Run(() => Recognize(image)); }
+        try { return await Task.Run(() => Recognize(image, styled)); }
         finally { _gate.Release(); }
     }
 
     /// <summary>A versão oficial do ONNX Runtime para Windows emite eventos de uso por padrão.</summary>
     static PaddleOcrEngine() => OrtEnv.Instance().DisableTelemetryEvents();
 
-    private static OcrResult Recognize(PixelBuffer image)
+    private static OcrResult[] Recognize(PixelBuffer image, bool styled)
     {
-        double scale = (long)image.Width * image.Height <= SmallArea ? 2 : 1;
-        var input = scale == 1 ? image : ImageScaler.Enlarge(image, scale, 0);
-        using var bitmap = new SKBitmap(new SKImageInfo(input.Width, input.Height, SKColorType.Bgra8888, SKAlphaType.Opaque));
-        Marshal.Copy(input.Data, 0, bitmap.GetPixels(), input.Data.Length);
-
         int cores = Environment.ProcessorCount;
         using var session = RapidOcr.GetDefaultSessionOptions();
         session.IntraOpNumThreads = Math.Clamp(cores / 2, 1, 8);
         using var engine = new RapidOcr();
         engine.InitModels(Path.Combine(Models, "ch_PP-OCRv5_mobile_det.onnx"), Path.Combine(Models, "ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx"),
             Path.Combine(Models, "latin_PP-OCRv5_rec_mobile_infer.onnx"), Path.Combine(Models, "ppocrv5_latin_dict.txt"), session);
+        double normal = (long)image.Width * image.Height <= SmallArea ? 2 : 1;
+        if (!styled) return [Read(engine, image, normal, false)];
+        double coarse = Math.Min(0.5, CoarseSide / Math.Max(image.Width, image.Height));
+        return [Read(engine, image, coarse, true), Read(engine, image, normal, true)];
+    }
+
+    private static OcrResult Read(RapidOcr engine, PixelBuffer image, double scale, bool styled)
+    {
+        var input = scale == 1 ? image : ImageScaler.Enlarge(image, scale, 0);
+        using var bitmap = new SKBitmap(new SKImageInfo(input.Width, input.Height, SKColorType.Bgra8888, SKAlphaType.Opaque));
+        Marshal.Copy(input.Data, 0, bitmap.GetPixels(), input.Data.Length);
+        int cores = Environment.ProcessorCount;
         var raw = engine.Detect(bitmap, RapidOcrOptions.Default with
         {
             DoAngle = false,
@@ -54,14 +76,16 @@ public sealed class PaddleOcrEngine : IOcrEngine
             MaxSideLen = MaxSide,
             RecMaxDegreeOfParallelism = Math.Clamp(cores / 3, 1, 6),
         });
-        return new OcrResult([.. raw.TextBlocks.Select(b => Tighten(ToLine(b), input)).Where(l => l.Words.Count > 0)]).Transform(1 / scale, 0, 0);
+        return new OcrResult([.. raw.TextBlocks.Where(b => !styled || IsSure(b)).Select(b => Tighten(ToLine(b), input, styled)).Where(l => l.Words.Count > 0)]).Transform(1 / scale, 0, 0);
     }
+
+    private static bool IsSure(TextBlock block) => block.CharScores is not { Length: > 0 } scores || scores.Average() >= SureScore;
 
     /// <summary>
     /// O modelo devolve caixas com folga vertical, que cobririam a linha vizinha. Corta nas faixas lisas acima e abaixo
-    /// do texto; sobre fundo com textura não há faixa lisa e a caixa fica como veio.
+    /// do texto; sobre fundo com textura não há faixa lisa e a caixa fica como veio, que é o seguro para ocultar.
     /// </summary>
-    private static OcrLine Tighten(OcrLine line, PixelBuffer image)
+    private static OcrLine Tighten(OcrLine line, PixelBuffer image, bool styled)
     {
         if (line.Words.Count == 0) return line;
         var b = line.Bounds;
@@ -70,6 +94,11 @@ public sealed class PaddleOcrEngine : IOcrEngine
         int gap = Math.Max(2, (int)(b.Height * 0.12)); // acentos e pingos ficam separados da letra
         if (IsFlat(middle)) return line;
         int first = Edge(-1, top - 1), last = Edge(1, bottom);
+        if (styled && (first <= top || last >= bottom - 1))
+        {
+            double extra = b.Height * (1 - 1 / BoxSlack) / 2;
+            return new([.. line.Words.Select(w => w with { Bounds = new(w.Bounds.Left, b.Top + extra, w.Bounds.Right, b.Bottom - extra) })]);
+        }
         return new([.. line.Words.Select(w => w with { Bounds = new(w.Bounds.Left, Math.Max(w.Bounds.Top, first), w.Bounds.Right, Math.Min(w.Bounds.Bottom, last + 1)) })]);
 
         int Edge(int step, int limit)

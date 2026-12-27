@@ -268,6 +268,84 @@ public class TranslationTests
         Assert.Empty(TranslationLayout.Build(image, Area, [block], ["WINsnap"], _ => 1));
     }
 
+    /// <summary>Foto fictícia: degradê com ruído, clara em cima e escura embaixo.</summary>
+    /// <param name="waves">Variação entre claro e escuro ao longo da largura.</param>
+    private static PixelBuffer Photo(int waves = 0)
+    {
+        var image = new PixelBuffer(Area.Width, Area.Height);
+        var random = new Random(3);
+        for (int y = 0; y < Area.Height; y++)
+            for (int x = 0; x < Area.Width; x++)
+            {
+                int i = y * image.Stride + x * 4, noise = random.Next(24) + (int)(waves * (1 + Math.Sin(x / 12.0)));
+                (image.Data[i], image.Data[i + 1], image.Data[i + 2], image.Data[i + 3]) = ((byte)(200 - y / 2 + noise), (byte)(90 - y / 4 + x / 8 + noise), (byte)(20 + x / 6 + noise), 255);
+            }
+        return image;
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(35, true)]
+    public void Titulo_sobre_foto_continua_legivel(int waves, bool textured)
+    {
+        var photo = Photo(waves);
+        var note = new TextAnnotation(Guid.NewGuid(), new ToolStyle(0xFFFFFF, 48), 1, new(Area.X + 40, Area.Y + 80), "FIXED", 0, 0).Measure(AnnotationRenderer.MeasureText);
+        var image = RedactionTests.Compose(photo, note);
+        double pad = TextAnnotation.PaddingFor(48), top = Area.Y + 80 + pad + 48 * 0.36;
+        var block = new TextBlock("FIXED", [new([new("FIXED", new(Area.X + 40 + pad, top, Area.X + 40 + note.Width - pad, top + 48 * 0.72))])]);
+        var item = Assert.Single(TranslationLayout.Build(image, Area, [block], ["corrigido"], _ => 1));
+
+        Assert.Equal("CORRIGIDO", item.Text);
+        Assert.InRange(item.Style.Color >> 8 & 255, 200, 255);
+        Assert.Equal(textured ? 0 : null, item.Look.Halo);
+        Assert.InRange(item.Look.Weight, 600, 700);
+        Assert.Equal(textured, item.Letters is not null); // sobre foto, só as letras são apagadas
+
+        var blank = RedactionTests.Compose(image, item with { Text = " " });
+        // Sem as letras, a foto volta a ser parecida com a original.
+        double difference = Enumerable.Range(0, blank.Data.Length).Average(i => Math.Abs(blank.Data[i] - photo.Data[i]));
+        Assert.InRange(difference, 0, 3);
+        Assert.DoesNotContain(Enumerable.Range(0, blank.Data.Length / 4), i => blank.Data[i * 4 + 2] > 200); // a foto nunca tem tanto vermelho; o branco tem
+    }
+
+    [Fact]
+    public void Titulo_em_maiusculas_centralizado_e_uma_frase_so()
+    {
+        Assert.Equal(["CAN INTEL FINALLY BEAT THE AMD CHIP"], Group(Line(10, 10, "CAN INTEL FINALLY"), Line(11, 36, "BEAT THE AMD CHIP")));
+        Assert.Equal(["OPEN FILE", "SAVE FILE AS COPY"], Group(Line(10, 10, "OPEN FILE"), Line(10, 36, "SAVE FILE AS COPY")));
+    }
+
+    [Fact]
+    public void Segunda_leitura_so_completa_o_que_faltou()
+    {
+        var main = new OcrResult([Line(100, 10, "NOVA"), Line(10, 100, "Settings")]);
+        var extra = new OcrResult([new([new("N0VA", new(98, 5, 142, 38)), new("LAKE", new(150, 5, 190, 36))]), Line(10, 100, "Sett1ngs"), Line(300, 200, "FIXED"), Line(300, 300, ". -")]);
+        Assert.Equal(["NOVA LAKE", "Settings", "FIXED"], OcrMerge.Complete(main, extra).Lines.Select(l => l.Text));
+        var speck = new OcrResult([new([new("J", new(0, 14, 5, 20)), new("CAN", new(10, 10, 60, 30))])]);
+        Assert.Equal(["CAN"], OcrMerge.Complete(speck, new([]), replace: true).Lines.Select(l => l.Text));
+        // Leitura reduzida: o Windows perdeu parte do título e errou outra.
+        var title = new OcrResult([Line(100, 10, "NOVA J"), Line(600, 10, "J")]);
+        Assert.Equal(["NOVA LAKE LEAKS"], OcrMerge.Complete(title, new([Line(98, 8, "NOVA LAKE LEAKS")]), replace: true).Lines.Select(l => l.Text));
+        Assert.Equal((10, 30), (OcrMerge.Complete(main, extra).Lines[0].Bounds.Top, OcrMerge.Complete(main, extra).Lines[0].Bounds.Bottom));
+    }
+
+    [Fact]
+    public void So_procura_texto_estilizado_onde_ha_foto()
+    {
+        Assert.True(WINsnap.Ocr.StyledTextReader.HasPicture(Photo()));
+        Assert.False(WINsnap.Ocr.StyledTextReader.HasPicture(Sample("The quick brown fox jumps", 16).Image));
+    }
+
+    [Fact]
+    public void Correcao_vale_para_traduzir_e_copiar()
+    {
+        var block = new TextBlock("F1XED", [Line(0, 0, "F1XED")]) with { Text = "FIXED" };
+        var cleared = new TextBlock("lixo", [Line(0, 30, "lixo")]) with { Text = "" };
+        Assert.Equal("F1XED", block.Read);
+        var state = new TranslationState(TranslationPhase.Done, [block, cleared], ["CORRIGIDO", ""]);
+        Assert.Equal(("FIXED", "CORRIGIDO"), (state.Original, state.Translated));
+    }
+
     private static OverlaySession Session(bool translate = false)
     {
         var monitor = new MonitorInfo(1, "m", new(0, 0, 1000, 800), 1, true);

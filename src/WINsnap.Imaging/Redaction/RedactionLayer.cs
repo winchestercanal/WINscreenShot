@@ -69,7 +69,7 @@ public sealed class RedactionLayer(FrozenScreen screen, Action<Exception>? faile
     }
 
     /// <summary>Mover ou redimensionar uma tradução não muda o que ela apaga.</summary>
-    private static bool SamePixels(Annotation a, Annotation b) => a is TranslationAnnotation x && b is TranslationAnnotation y ? x.Cover == y.Cover : a.Equals(b);
+    private static bool SamePixels(Annotation a, Annotation b) => a is TranslationAnnotation x && b is TranslationAnnotation y ? x.Cover == y.Cover && x.Letters == y.Letters : a.Equals(b);
 
     private static PixelRect AreaOf(Annotation a)
     {
@@ -106,6 +106,7 @@ public sealed class RedactionLayer(FrozenScreen screen, Action<Exception>? faile
                 var input = screen.Crop(context);
                 foreach (var p in under) Overlay(p, input, context);
                 var region = new PixelRect(area.X - context.X, area.Y - context.Y, area.Width, area.Height);
+                if (a is TranslationAnnotation { Letters: { } letters }) KeepLetters(mask!, input, region, letters);
                 pixels = a.Kind switch
                 {
                     ToolKind.Blur => PixelEffects.Blur(input, region, a.PixelSize),
@@ -144,6 +145,19 @@ public sealed class RedactionLayer(FrozenScreen screen, Action<Exception>? faile
                 if (right > left) mask.AsSpan(y * area.Width + left, right - left).Fill(255);
         }
         return mask;
+    }
+
+    /// <summary>Tira da máscara o que não tem a cor das letras.</summary>
+    private static void KeepLetters(byte[] mask, PixelBuffer input, PixelRect region, LetterInk letters)
+    {
+        using var found = new Mat(region.Height, region.Width, MatType.CV_8UC1, Scalar.All(0));
+        for (int y = 0, i = 0; y < region.Height; y++)
+            for (int x = 0; x < region.Width; x++, i++)
+                if (mask[i] != 0 && TextInk.Distance(TextInk.Pixel(input, region.X + x, region.Y + y), letters.Color) <= letters.Tolerance) found.Set<byte>(y, x, 255);
+        using var kernel = Cv2.GetStructuringElement(MorphShapes.Ellipse, new Size(letters.Grow * 2 + 1, letters.Grow * 2 + 1));
+        Cv2.Dilate(found, found, kernel);
+        found.GetArray(out byte[] grown);
+        for (int i = 0; i < mask.Length; i++) mask[i] = Math.Min(mask[i], grown[i]);
     }
 
     private static void CutOut(PixelBuffer pixels, byte[] mask)

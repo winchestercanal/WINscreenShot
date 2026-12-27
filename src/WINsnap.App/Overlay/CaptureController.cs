@@ -34,6 +34,8 @@ public sealed class CaptureController
     private OverlaySession? _session;
     private RedactionLayer? _redactions;
     private readonly IOcrEngine _ocr;
+    /// <summary>Leitura mais lenta, que também acha títulos e texto sobre fotos.</summary>
+    private readonly IOcrEngine _styled;
     private readonly SensitiveScanner _scanner;
     private readonly TranslatorFactory _translators = new();
     private readonly TranslationFlow _translation;
@@ -43,16 +45,18 @@ public sealed class CaptureController
     private Task<bool> _scan = Task.FromResult(true);
     private bool _busy, _reading;
 
-    public CaptureController(IScreenCapturer capturer, OverlayPresenter overlay, CaptureExporter exporter, SettingsStore settings, IOcrEngine ocr, SensitiveScanner scanner)
+    public CaptureController(IScreenCapturer capturer, OverlayPresenter overlay, CaptureExporter exporter, SettingsStore settings, IOcrEngine ocr, IOcrEngine styled, SensitiveScanner scanner)
     {
         _capturer = capturer;
         _overlay = overlay;
         _exporter = exporter;
         _settings = settings;
         _ocr = ocr;
+        _styled = styled;
         _scanner = scanner;
         _translation = new TranslationFlow(settings, _translators);
         overlay.TranslationRequested += RunTranslation;
+        overlay.OriginalCorrected += _translation.Correct;
         overlay.KeyPressed += OnKey;
         overlay.ActionRequested += Run;
     }
@@ -146,11 +150,11 @@ public sealed class CaptureController
         _afterTranslation = null;
     }
 
-    private async Task TranslateAsync()
+    private async Task TranslateAsync(bool corrected = false)
     {
         if (_session is not { } session) return;
         _afterTranslation = null;
-        bool done = await _translation.RunAsync(session, area => RecognizeAsync(session, area), area => HiddenImageAsync(session, area, _ => true));
+        bool done = await _translation.RunAsync(session, area => RecognizeAsync(session, area, _styled), area => HiddenImageAsync(session, area, _ => true), corrected);
         if (session != _session || _translation.IsRunning) return;
         if (_afterTranslation is not { } action) return;
         _afterTranslation = null;
@@ -162,9 +166,13 @@ public sealed class CaptureController
         if (_session is not { } session || _busy) return;
         switch (action)
         {
-            case TranslationAction.Again: session.RequestTranslation(); break;
+            case TranslationAction.Again:
+                _translation.Refresh();
+                session.RequestTranslation();
+                break;
+            case TranslationAction.Correct: _ = TranslateAsync(corrected: true); break;
             case TranslationAction.ToggleOnImage: _translation.ToggleOnImage(session); break;
-            case TranslationAction.CopyOriginal: _ = CopyTextAsync(session.Translation.Original); break;
+            case TranslationAction.CopyOriginal: _ = CopyTextAsync((session.Translation with { Blocks = _translation.Corrected(session.Translation.Blocks) }).Original); break;
             case TranslationAction.CopyTranslation: _ = CopyTextAsync(session.Translation.Translated); break;
             case TranslationAction.Allow when session.Translation.Detail is { } destination:
                 TrySave(() => _translation.Allow(destination), session, session.RequestTranslation);
@@ -319,11 +327,11 @@ public sealed class CaptureController
     }
 
     /// <summary>Só as ocultações entram na imagem lida: setas e textos do usuário não fazem parte dela, e o que foi ocultado não pode ser reconhecido.</summary>
-    private async Task<OcrResult> RecognizeAsync(OverlaySession session, PixelRect area)
+    private async Task<OcrResult> RecognizeAsync(OverlaySession session, PixelRect area, IOcrEngine? engine = null)
     {
         long start = Stopwatch.GetTimestamp();
         var image = await HiddenImageAsync(session, area, _ => true);
-        var result = await _ocr.RecognizeAsync(image);
+        var result = await (engine ?? _ocr).RecognizeAsync(image);
         Log.Info($"Texto de {area.Width}x{area.Height} lido em {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
         return result.Transform(1, area.X, area.Y);
     }

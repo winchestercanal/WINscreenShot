@@ -20,6 +20,6 @@ public sealed record TranslationState(TranslationPhase Phase, IReadOnlyList<Text
 {
     public static readonly TranslationState Reading = new(TranslationPhase.Reading, [], []);
 
-    public string Original => string.Join(Environment.NewLine + Environment.NewLine, Blocks.Select(b => b.Text));
-    public string Translated => string.Join(Environment.NewLine + Environment.NewLine, Texts);
+    public string Original => string.Join(Environment.NewLine + Environment.NewLine, Blocks.Select(b => b.Text).Where(t => t.Length > 0));
+    public string Translated => string.Join(Environment.NewLine + Environment.NewLine, Texts.Where(t => t.Length > 0));
 }

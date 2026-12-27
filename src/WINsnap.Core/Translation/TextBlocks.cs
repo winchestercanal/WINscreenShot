@@ -5,8 +5,12 @@ using WINsnap.Core.Ocr;
 namespace WINsnap.Core.Translation;
 
 /// <summary>Um parágrafo da imagem.</summary>
+/// <param name="Text">O que será traduzido: a leitura ou a correção do usuário. Vazio deixa o parágrafo como está na imagem.</param>
 public sealed record TextBlock(string Text, IReadOnlyList<OcrLine> Lines)
 {
+    /// <summary>O que o OCR leu.</summary>
+    public string Read { get; init; } = Text;
+
     public RectD Bounds { get; } = new(Lines.Min(l => l.Bounds.Left), Lines.Min(l => l.Bounds.Top), Lines.Max(l => l.Bounds.Right), Lines.Max(l => l.Bounds.Bottom));
 }
 
@@ -17,6 +21,8 @@ public static class TextBlocks
     private const double ColumnGap = 2.2;
     /// <summary>Espaço vertical máximo entre linhas do mesmo parágrafo, em alturas de linha.</summary>
     private const double LineGap = 0.95;
+
+    private const double TitleGap = 0.6;
 
     /// <param name="hidden">Áreas ocultadas. Nenhum bloco passa por cima delas, e o que foi lido dentro delas é descartado.</param>
     /// <returns>Blocos na ordem de leitura. Trechos sem letras, como números e símbolos, ficam de fora.</returns>
@@ -66,10 +72,15 @@ public static class TextBlocks
         double left = group.Min(l => l.Bounds.Left), right = group.Max(l => l.Bounds.Right);
         bool aligned = Math.Abs(next.Left - left) < height * 1.2 || Math.Abs(next.Center.X - (left + right) / 2) < height * 0.6;
         if (!aligned || StartsItem(line.Text)) return false;
+        // Título em maiúsculas, centralizado: começar com maiúscula não diz nada.
+        if (IsTitle(group[^1]) && IsTitle(line) && gap < height * TitleGap && Math.Abs(next.Center.X - last.Center.X) < height * 0.35
+            && Math.Min(last.Width, next.Width) > Math.Max(last.Width, next.Width) * 0.5) return true;
         // Linha curta seguida de maiúscula: itens de menu ou fim de parágrafo, não uma frase que quebrou.
         bool shortLine = last.Width < Math.Max(right - left, next.Width) * 0.75 || group.Count == 1 && last.Width < height * 12;
         return !shortLine || !char.IsUpper(FirstLetter(line.Text));
     }
+
+    private static bool IsTitle(OcrLine line) => line.Words.Count >= 2 && line.Text.Count(char.IsLetter) >= 4 && !line.Text.Any(char.IsLower);
 
     private static char FirstLetter(string s) => s.FirstOrDefault(char.IsLetter);
 

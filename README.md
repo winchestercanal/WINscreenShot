@@ -71,6 +71,8 @@ A imagem copiada, salva ou fixada é achatada e não guarda o original.
 
 - **Ctrl+Alt+G** seleciona uma área e já traduz; com a captura aberta, **G** faz o mesmo. A tradução aparece sobre a imagem e no painel ao lado, com o original. Ctrl+Z tira a tradução da imagem.
 - O texto é traduzido por parágrafos. Na imagem, o original é apagado pela borracha mágica e a letra diminui se a tradução não couber.
+- Títulos e textos sobre fotos passam por uma segunda leitura local, mais lenta. A tradução mantém a cor, o negrito e as maiúsculas, e ganha um contorno para continuar legível. Letras muito decoradas ainda podem ser lidas errado.
+- **Corrigir a leitura:** clique em um trecho do **Original**, no painel, e digite. **Enter** ou **Traduzir correções** traduz só o que mudou. Um campo vazio deixa aquele trecho como está na imagem. As correções valem para a captura aberta.
 - **DeepL** (padrão): precisa de uma chave de API sua. **Ollama** (opcional): usa um modelo instalado por você, no seu PC ou em outro servidor compatível.
 - Só o texto é enviado, nunca a imagem. Antes do primeiro envio para cada destino fora deste PC, o app mostra o texto e pede permissão. Isso inclui servidores na rede e modelos de nuvem do Ollama.
 - O que estiver ocultado não é lido nem enviado. Para não enviar um dado, oculte-o antes de traduzir.

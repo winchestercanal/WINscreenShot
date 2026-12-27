@@ -33,6 +33,7 @@ public sealed class AppHost : IDisposable
     private readonly Shortcut _capture, _text, _translate;
     private readonly Shortcut[] _shortcuts;
     private readonly WindowsOcrEngine _ocr = new();
+    private readonly PaddleOcrEngine _precise = new();
     private OcrLanguagesWindow? _languagesWindow;
     private SensitiveSettingsWindow? _sensitiveWindow;
     private TranslationSettingsWindow? _translationWindow;
@@ -50,7 +51,7 @@ public sealed class AppHost : IDisposable
         _translate = new(new(_messages, 3), Texts.TranslateHotkeyTitle, s => s.EffectiveTranslateHotkey, (s, g) => s with { TranslateHotkey = g });
         _shortcuts = [_capture, _text, _translate];
         var exporter = new CaptureExporter(new ClipboardService(_messages.Handle), () => _settings.Current);
-        _controller = new CaptureController(_capturer, new OverlayPresenter(_settings), exporter, _settings, _ocr, new SensitiveScanner(_ocr, new PaddleOcrEngine(), () => _settings.Current));
+        _controller = new CaptureController(_capturer, new OverlayPresenter(_settings), exporter, _settings, _ocr, new StyledTextReader(_ocr, _precise), new SensitiveScanner(_ocr, _precise, () => _settings.Current));
         _controller.OcrMissing += () => _tray.ShowMessage(Texts.OcrMissing, true, ShowLanguages);
         _controller.Saved += path => _tray.ShowMessage(string.Format(Texts.SavedTo, path), false, () => ShowInExplorer(path));
         _controller.Failed += message => _tray.ShowMessage(message, true);

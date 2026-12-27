@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using WINsnap.Core.Annotations;
@@ -17,8 +16,12 @@ public static class TranslationLayout
     /// <summary>Proporções da Segoe UI em relação ao tamanho da fonte.</summary>
     private const double CapHeight = 0.72, LowerHeight = 0.52, Descent = 0.21, InkTop = 0.34, InkGap = 0.4;
     private const double MinFontSize = 6, SameSize = 0.12;
-    private const int BackgroundTolerance = 14;
-    private static readonly Typeface Face = new(AnnotationRenderer.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+    /// <summary>Espessura do traço em relação à altura da maiúscula.</summary>
+    private const double SemiBoldStroke = 0.14, BoldStroke = 0.19, MinCapForWeight = 9, CondensedWidth = 0.8, MinSizeForEffects = 10;
+    private const double HaloWidth = 0.1, HaloOpacity = 0.7;
+    private const int BackgroundTolerance = 14, MinContrast = 70;
+    /// <summary>Fonte estreita que vem com o Windows, para títulos de letras apertadas.</summary>
+    private static readonly FontFamily Narrow = new("Bahnschrift, Segoe UI");
     private static readonly ConditionalWeakTable<TranslationAnnotation, FormattedText> Fitted = new();
 
     /// <param name="image">A área com as ocultações já aplicadas: o que está oculto não influencia o resultado.</param>
@@ -29,14 +32,25 @@ public static class TranslationLayout
         var result = new List<TranslationAnnotation>();
         foreach (var (block, text) in blocks.Zip(texts))
         {
-            if (string.IsNullOrWhiteSpace(text) || string.Equals(text.Trim(), block.Text, StringComparison.OrdinalIgnoreCase)) continue;
-            var bounds = block.Bounds;
-            var (background, ink) = Colors(image, area, bounds);
-            var (box, flow) = block.Lines.Count == 1 ? Widen(image, area, bounds, background) : (bounds, IsCentered(block) ? TextFlow.Center : TextFlow.Left);
-            double[] sizes = [.. block.Lines.Select(l => FontSizeOf(l, InkHeight(image, area, l.Bounds, background, ink))).Order()];
+            if (string.IsNullOrWhiteSpace(text) || string.Equals(text.Trim(), block.Read, StringComparison.OrdinalIgnoreCase)) continue;
+            var ink = TextInk.Of(image, area, block.Bounds);
+            List<RectD> lines = [.. block.Lines.Select(l => ink.Tight(image, area, l.Bounds))];
+            RectD bounds = new(lines.Min(l => l.Left), block.Bounds.Top, lines.Max(l => l.Right), block.Bounds.Bottom);
+            var (box, flow) = block.Lines.Count > 1 ? (bounds, IsCentered(lines) ? TextFlow.Center : TextFlow.Left)
+                : ink.Textured ? (Clip(new(bounds.Left - bounds.Height * 0.25, bounds.Top, bounds.Right + bounds.Height * 0.25, bounds.Bottom), area), TextFlow.Center)
+                : Widen(image, area, bounds, ink.Background);
+            var heights = block.Lines.Select(l => ink.HeightOf(image, area, l.Bounds)).ToList();
+            double[] sizes = [.. block.Lines.Zip(heights, FontSizeOf).Order()];
+            double size = sizes[sizes.Length / 2];
+            var letters = ink.Letters(image, area, bounds, lines[0].Height);
             // Folga para acentos e descidas que a caixa do OCR corta; nunca passa da área capturada.
-            var cover = block.Lines.Select(l => Clip(new(l.Bounds.Left - 2, l.Bounds.Top - l.Bounds.Height * 0.14 - 1, l.Bounds.Right + 2, l.Bounds.Bottom + l.Bounds.Height * 0.14 + 1), area));
-            result.Add(new(Guid.NewGuid(), new ToolStyle(ink, 1), scaleAt(bounds.Center), box, [.. cover], text.Trim(), sizes[sizes.Length / 2], flow, block.Lines.Count));
+            double side = letters is null ? 0 : 0.25;
+            var cover = block.Lines.Select(l => Clip(new(l.Bounds.Left - 2 - l.Bounds.Height * side, l.Bounds.Top - l.Bounds.Height * 0.14 - 1, l.Bounds.Right + 2 + l.Bounds.Height * side, l.Bounds.Bottom + l.Bounds.Height * 0.14 + 1), area));
+            result.Add(new(Guid.NewGuid(), new ToolStyle(Readable(ink), 1), scaleAt(bounds.Center), box, [.. cover], InSameCase(text.Trim(), block), size, flow, block.Lines.Count)
+            {
+                Look = LookOf(image, area, block, ink, size, lines.Max(l => l.Width)),
+                Letters = letters,
+            });
         }
         return [.. result.Select(r => r with { MaxFontSize = Common(r.MaxFontSize) })];
 
@@ -48,21 +62,59 @@ public static class TranslationLayout
         }
     }
 
+    /// <summary>Sobre foto, uma cor parecida com o fundo sumiria: vale mais ler do que manter a cor.</summary>
+    private static int Readable(TextInk ink) => !ink.Textured || TextInk.Distance(ink.Color, ink.Background) >= MinContrast ? ink.Color : TextInk.Light(ink.Background) < 128 ? 0xFFFFFF : 0;
+
+    /// <summary>Títulos em maiúsculas continuam em maiúsculas.</summary>
+    private static string InSameCase(string text, TextBlock block)
+    {
+        string read = string.Concat(block.Lines.Select(l => l.Text));
+        return read.Count(char.IsLetter) >= 3 && !read.Any(char.IsLower) ? text.ToUpper(CultureInfo.CurrentUICulture) : text;
+    }
+
+    private static TextLook LookOf(PixelBuffer image, PixelRect area, TextBlock block, TextInk ink, double size, double width)
+    {
+        double cap = size * CapHeight, stroke = block.Lines.Select(l => ink.StrokeOf(image, area, l.Bounds)).Order().ElementAt(block.Lines.Count / 2) / cap;
+        bool large = size >= MinSizeForEffects;
+        var widest = block.Lines.MaxBy(l => l.Bounds.Width)!;
+        double usual = new FormattedText(widest.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, FaceFor(TextLook.Plain), size, Brushes.Black, 1).Width;
+        bool condensed = ink.Textured && large && width < usual * CondensedWidth;
+        if (condensed) stroke /= CondensedWidth; // letra estreita tem traço mais fino
+        int weight = cap < MinCapForWeight || stroke < SemiBoldStroke ? 400 : stroke < BoldStroke ? 600 : 700;
+        int? halo = ink.Textured && large ? TextInk.Light(Readable(ink)) < 128 ? 0xFFFFFF : 0 : null;
+        return new(weight, condensed, halo);
+    }
+
+    private static Typeface FaceFor(TextLook look) => new(look.Condensed ? Narrow : AnnotationRenderer.Font, FontStyles.Normal, FontWeight.FromOpenTypeWeight(look.Weight), look.Condensed ? FontStretches.Condensed : FontStretches.Normal);
+
     internal static void Draw(DrawingContext dc, TranslationAnnotation a)
     {
         var text = Fitted.GetValue(a, Fit);
         double size = a.MaxFontSize, ink = text.Height - InkGap * FontSize(text, size);
-        double top = a.Lines == 1 || ink > a.Box.Height ? a.Box.Top + (a.Box.Height - ink) / 2 : a.Box.Top;
-        dc.DrawText(text, new Point(a.Box.Left, top - InkTop * FontSize(text, size)));
+        bool middle = a.Lines == 1 || ink > a.Box.Height || a.Look.Halo is not null && a.Flow == TextFlow.Center;
+        double top = middle ? a.Box.Top + (a.Box.Height - ink) / 2 : a.Box.Top;
+        var origin = new Point(a.Box.Left, top - InkTop * FontSize(text, size));
+        if (a.Look.Halo is { } halo)
+        {
+            // Contorno contrário à cor da letra: legível em qualquer parte da foto.
+            var pen = new Pen(AnnotationRenderer.BrushFor(halo, HaloOpacity), Math.Max(2, FontSize(text, size) * HaloWidth)) { LineJoin = PenLineJoin.Round };
+            var shape = Shapes.GetValue(text, t => t.BuildGeometry(new Point()));
+            dc.PushTransform(new TranslateTransform(origin.X, origin.Y));
+            dc.DrawGeometry(null, pen, shape);
+            dc.Pop();
+        }
+        dc.DrawText(text, origin);
     }
 
     private static double FontSize(FormattedText text, double fallback) => FontSizes.TryGetValue(text, out var s) ? (double)s : fallback;
 
     private static readonly ConditionalWeakTable<FormattedText, object> FontSizes = new();
+    private static readonly ConditionalWeakTable<FormattedText, Geometry> Shapes = new();
 
     /// <summary>Maior tamanho em que o texto cabe na caixa, sem passar do original.</summary>
     private static FormattedText Fit(TranslationAnnotation a)
     {
+        var face = FaceFor(a.Look);
         double low = Math.Min(MinFontSize, a.MaxFontSize), high = a.MaxFontSize;
         if (Fits(high)) low = high;
         while (high - low > 0.25)
@@ -83,7 +135,7 @@ public static class TranslationLayout
             return f.Height - InkGap * size <= Math.Max(a.Box.Height * 1.08, size) && f.MinWidth <= f.MaxTextWidth;
         }
 
-        FormattedText Format(double size) => new(a.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face, size, AnnotationRenderer.BrushFor(a.Style.Color), 1)
+        FormattedText Format(double size) => new(a.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, size, AnnotationRenderer.BrushFor(a.Style.Color), 1)
         {
             MaxTextWidth = Math.Max(1, a.Box.Width + 2),
             TextAlignment = a.Flow == TextFlow.Center ? TextAlignment.Center : TextAlignment.Left,
@@ -99,28 +151,13 @@ public static class TranslationLayout
         return Math.Max(MinFontSize, height / ((tall ? CapHeight : LowerHeight) + (deep ? Descent : 0)));
     }
 
-    /// <summary>Altura real das letras, com a fração das linhas suavizadas. A caixa do OCR erra por um ou dois pixels, muito em letra pequena.</summary>
-    private static double InkHeight(PixelBuffer image, PixelRect area, RectD b, int background, int ink)
+    private static bool IsCentered(List<RectD> lines)
     {
-        int left = Math.Clamp((int)b.Left - area.X, 0, image.Width - 1), right = Math.Clamp((int)Math.Ceiling(b.Right) - area.X, left + 1, image.Width);
-        int center = Math.Clamp((int)b.Center.Y - area.Y, 0, image.Height - 1), reach = (int)Math.Ceiling(b.Height * 0.8);
-        double contrast = Math.Max(1, Distance(ink, background)), height = Row(center);
-        for (int step = -1; step <= 1; step += 2)
-            for (int y = center + step; y >= 0 && y < image.Height && Math.Abs(y - center) <= reach && Row(y) is > 0.15 and var row; y += step) height += row;
-        return height < b.Height * 0.6 || height > b.Height * 1.4 ? b.Height : height;
+        double height = lines[0].Height;
+        double centers = Spread(l => l.Center.X), lefts = Spread(l => l.Left);
+        return centers < height * 0.5 && lefts > Math.Max(height * 0.15, centers * 1.5);
 
-        double Row(int y)
-        {
-            int strongest = 0;
-            for (int x = left; x < right; x++) strongest = Math.Max(strongest, Distance(Pixel(image, x, y), background));
-            return Math.Min(1, strongest / contrast);
-        }
-    }
-
-    private static bool IsCentered(TextBlock block)
-    {
-        double height = block.Lines[0].Bounds.Height, center = block.Bounds.Center.X;
-        return block.Lines.All(l => Math.Abs(l.Bounds.Center.X - center) < height * 0.5) && block.Lines.Any(l => l.Bounds.Left - block.Bounds.Left > height);
+        double Spread(Func<RectD, double> edge) => lines.Max(edge) - lines.Min(edge);
     }
 
     /// <summary>Uma linha pode crescer sobre o fundo vazio ao lado, porque a tradução costuma ser mais longa.</summary>
@@ -142,39 +179,10 @@ public static class TranslationLayout
             int count = 0;
             for (; count < limit && x >= 0 && x < image.Width; x += step, count++)
                 for (int y = top; y < bottom; y++)
-                    if (Distance(Pixel(image, x, y), background) > BackgroundTolerance) return count;
+                    if (TextInk.Distance(TextInk.Pixel(image, x, y), background) > BackgroundTolerance) return count;
             return count;
         }
     }
-
-    /// <summary>Fundo é a cor mais comum; a letra é a que mais se afasta dele.</summary>
-    private static (int Background, int Ink) Colors(PixelBuffer image, PixelRect area, RectD b)
-    {
-        int left = Math.Clamp((int)b.Left - area.X, 0, image.Width - 1), right = Math.Clamp((int)Math.Ceiling(b.Right) - area.X, left + 1, image.Width);
-        int top = Math.Clamp((int)b.Top - area.Y, 0, image.Height - 1), bottom = Math.Clamp((int)Math.Ceiling(b.Bottom) - area.Y, top + 1, image.Height);
-        var pixels = new List<int>((right - left) * (bottom - top));
-        for (int y = top; y < bottom; y++)
-            for (int x = left; x < right; x++) pixels.Add(Pixel(image, x, y));
-        int background = Median(pixels.GroupBy(p => p >> 4 & 0x0F0F0F).MaxBy(g => g.Count())!);
-        int width = right - left, limit = pixels.Select(p => Distance(p, background)).Order().ElementAt(pixels.Count - 1 - pixels.Count / 50) * 7 / 10;
-        // No meio de um traço horizontal a cor é pura; nas bordas o ClearType a tinge de vermelho ou azul.
-        var pure = Enumerable.Range(0, pixels.Count).Where(i => i % width > 0 && i % width < width - 1 && Strong(i - 1) && Strong(i) && Strong(i + 1)).Select(i => pixels[i]).ToList();
-        if (pure.Count < 4) pure = pixels;
-        return (background, Median(pure.OrderByDescending(p => Distance(p, background)).Take(Math.Max(1, pure.Count / 4))));
-
-        bool Strong(int i) => Distance(pixels[i], background) > limit;
-    }
-
-    private static int Median(IEnumerable<int> colors)
-    {
-        var all = colors.ToList();
-        return Channel(16) << 16 | Channel(8) << 8 | Channel(0);
-        int Channel(int shift) => all.Select(c => c >> shift & 255).Order().ElementAt(all.Count / 2);
-    }
-
-    private static int Distance(int a, int b) => Math.Max(Math.Abs((a >> 16 & 255) - (b >> 16 & 255)), Math.Max(Math.Abs((a >> 8 & 255) - (b >> 8 & 255)), Math.Abs((a & 255) - (b & 255))));
-
-    private static int Pixel(PixelBuffer image, int x, int y) => (int)(MemoryMarshal.Cast<byte, uint>(image.Data.AsSpan())[y * image.Width + x] & 0xFFFFFF);
 
     private static RectD Clip(RectD r, PixelRect a) => new(Math.Max(r.Left, a.X), Math.Max(r.Top, a.Y), Math.Min(r.Right, a.Right), Math.Min(r.Bottom, a.Bottom));
 }

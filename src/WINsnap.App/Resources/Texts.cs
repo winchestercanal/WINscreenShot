@@ -143,6 +143,9 @@ public static class Texts
     public static string TranslationConsent => Get();
     public static string TranslationAllow => Get();
     public static string HeadingTranslation => Get();
+    public static string HeadingOriginalHint => Get();
+    public static string TranslateCorrections => Get();
+    public static string TipTranslateCorrections => Get();
     public static string HeadingOriginal => Get();
     public static string CopyTranslation => Get();
     public static string CopyOriginal => Get();
