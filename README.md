@@ -1,6 +1,6 @@
 # WINsnap
 
-Captura de tela para Windows 11 com edição no local. O nome do produto fica em `src/WINsnap.Core/AppInfo.cs`.
+Captura de tela para Windows 11 com edição no local. Criado pelo [Canal WINchester](https://www.youtube.com/@winchestercanal). O nome do produto e o link do canal ficam em `src/WINsnap.Core/AppInfo.cs`.
 
 **Estado:** Fase 7 de 7 (captura, barra no local, anotações, fixar na tela, copiar a cor de um pixel, desfoque, mosaico, tarja, borracha mágica, zoom, leitura de texto, ocultação automática de dados sensíveis, tradução, configurações, versão portátil e instalador).
 

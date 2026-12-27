@@ -99,6 +99,16 @@ public class SettingsWindowTests
     }
 
     [Fact]
+    public void Sobre_abre_o_canal()
+    {
+        string? link = null;
+        var page = new AboutPage("1.0", _ => { }, l => link = l);
+        page.OpenChannelCommand.Execute(null);
+        Assert.Equal("https://www.youtube.com/@winchestercanal", link);
+        Assert.Equal("youtube.com/@winchestercanal", page.ChannelAddress);
+    }
+
+    [Fact]
     public void Pasta_ao_lado_do_programa_torna_portatil()
     {
         string program = Directory.CreateTempSubdirectory("winsnap").FullName;

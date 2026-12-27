@@ -174,6 +174,10 @@ public static class Texts
     public static string SensitiveEffectLabel => Get();
     public static string SensitiveEffectNote => Get();
     public static string AboutPrivacy => Get();
+    public static string AboutAuthor => Get();
+    public static string AboutChannel => Get();
+    public static string OpenChannel => Get();
+    public static string OpenLinkFailed => Get();
     public static string OpenData => Get();
     public static string OpenLicenses => Get();
     public static string HeadingOriginal => Get();

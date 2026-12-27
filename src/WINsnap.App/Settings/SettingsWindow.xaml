@@ -76,6 +76,22 @@
         <DataTemplate DataType="{x:Type s:AboutPage}">
             <StackPanel>
                 <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" />
+                <Border Margin="0,16,0,8" Padding="16" CornerRadius="8" BorderThickness="1"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Author}" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Note}" Text="{Binding ChannelText}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                            <Button Style="{DynamicResource AccentButtonStyle}" Command="{Binding OpenChannelCommand}" AutomationProperties.Name="{x:Static r:Texts.OpenChannel}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE768;" FontFamily="Segoe Fluent Icons" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBlock Text="{x:Static r:Texts.OpenChannel}" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Text="{Binding ChannelAddress}" VerticalAlignment="Center" Margin="12,0,0,0" Opacity="0.75" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
                 <TextBlock Style="{StaticResource Note}" Text="{x:Static r:Texts.AboutPrivacy}" />
                 <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
                     <Button Content="{x:Static r:Texts.OpenData}" Command="{Binding OpenDataCommand}" />

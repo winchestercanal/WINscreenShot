@@ -1,4 +1,4 @@
-﻿; Chamado por publicar.ps1, que informa Nome, Versao, Origem e Destino.
+﻿; Chamado por publicar.ps1, que informa Nome, Versao, Autor, Canal, Origem e Destino.
 #define Id "{{6E0B6C1D-93C5-4C0E-9A0B-5B1B7D0F6A52}"
 
 [Setup]
@@ -6,6 +6,8 @@ AppId={#Id}
 AppName={#Nome}
 AppVersion={#Versao}
 AppVerName={#Nome} {#Versao}
+AppPublisher={#Autor}
+AppPublisherURL={#Canal}
 DefaultDirName={autopf}\{#Nome}
 DisableProgramGroupPage=yes
 DisableDirPage=auto

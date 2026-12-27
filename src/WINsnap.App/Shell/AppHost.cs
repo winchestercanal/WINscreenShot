@@ -150,7 +150,7 @@ public sealed class AppHost : IDisposable
             new SensitiveSettingsViewModel(current),
             new OcrLanguagesViewModel(_ocr),
             new TranslationSettingsViewModel(current, new TranslatorFactory(), Open),
-            new AboutPage(typeof(AppHost).Assembly.GetName().Version!.ToString(3), target => TryRun(() => Open(target), Texts.OpenFolderFailed)),
+            new AboutPage(typeof(AppHost).Assembly.GetName().Version!.ToString(3), target => TryRun(() => Open(target), Texts.OpenFolderFailed), link => TryRun(() => Open(link), Texts.OpenLinkFailed)),
         ];
         var vm = new SettingsViewModel(pages, SaveSettings) { Selected = pages.OfType<TPage>().First() };
         _settingsWindow = new SettingsWindow(vm);

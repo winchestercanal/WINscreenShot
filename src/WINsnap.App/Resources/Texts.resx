@@ -212,4 +212,8 @@
   <data name="AboutPrivacy" xml:space="preserve"><value>Captura, leitura de texto e ocultação funcionam só neste PC, sem telemetria. A tradução envia apenas texto, nunca a imagem.</value></data>
   <data name="OpenData" xml:space="preserve"><value>Abrir pasta de dados</value></data>
   <data name="OpenLicenses" xml:space="preserve"><value>Licenças</value></data>
+  <data name="AboutAuthor" xml:space="preserve"><value>Criado pelo {0}</value></data>
+  <data name="AboutChannel" xml:space="preserve"><value>O {0} nasceu no canal do YouTube que explora o universo do Windows. Inscreva-se para ver dicas, tutoriais e novidades.</value></data>
+  <data name="OpenChannel" xml:space="preserve"><value>Abrir o canal no YouTube</value></data>
+  <data name="OpenLinkFailed" xml:space="preserve"><value>Não foi possível abrir o navegador.</value></data>
 </root>

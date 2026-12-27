@@ -5,6 +5,9 @@ $raiz = Split-Path $PSScriptRoot
 $saida = Join-Path $raiz 'artifacts'
 $versao = ([xml](Get-Content "$raiz/Directory.Build.props")).Project.PropertyGroup.Version
 $nome = [regex]::Match((Get-Content "$raiz/src/WINsnap.Core/AppInfo.cs" -Raw), 'Name = "([^"]+)"').Groups[1].Value
+$info = Get-Content "$raiz/src/WINsnap.Core/AppInfo.cs" -Raw
+$autor = [regex]::Match($info, 'Author = "([^"]+)"').Groups[1].Value
+$canal = [regex]::Match($info, 'Channel = "([^"]+)"').Groups[1].Value
 $app = Join-Path $saida $nome
 
 # Só apaga o que este próprio roteiro gera.
@@ -18,7 +21,7 @@ Remove-Item "$app/*.lib" # só servem para compilar
 
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($iscc) {
-    & $iscc /Qp "/DNome=$nome" "/DVersao=$versao" "/DOrigem=$app" "/DDestino=$saida" "$PSScriptRoot/instalador.iss"
+    & $iscc /Qp "/DNome=$nome" "/DVersao=$versao" "/DAutor=$autor" "/DCanal=$canal" "/DOrigem=$app" "/DDestino=$saida" "$PSScriptRoot/instalador.iss"
     if ($LASTEXITCODE) { throw 'O instalador falhou.' }
 } else { Write-Warning 'Inno Setup 6 não encontrado: só a versão portátil foi gerada.' }
 
