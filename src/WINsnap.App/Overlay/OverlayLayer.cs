@@ -1,0 +1,211 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using WINsnap.App.Resources;
+using WINsnap.Core.Geometry;
+using WINsnap.Core.Overlay;
+
+namespace WINsnap.App.Overlay;
+
+/// <summary>Desenha escurecimento, destaque, seleção, medidas e lupa de um monitor.</summary>
+public sealed class OverlayLayer : FrameworkElement
+{
+    private const int LensRadius = 8, LensPixels = LensRadius * 2 + 1;
+    private const double LensZoom = 8, LensSize = LensPixels * LensZoom, LensGap = 20, Padding = 8;
+
+    private static readonly Brush Dim = Frozen(Color.FromArgb(120, 0, 0, 0));
+    private static readonly Brush Panel = Frozen(Color.FromArgb(235, 32, 32, 32));
+    private static readonly Brush ErrorPanel = Frozen(Color.FromArgb(245, 153, 27, 27));
+    private static readonly Pen PanelBorder = FrozenPen(Color.FromArgb(90, 255, 255, 255), 1);
+    private static readonly Pen LensMark = FrozenPen(Colors.White, 1);
+    private static readonly Pen LensMarkShadow = FrozenPen(Colors.Black, 3);
+    private static readonly Typeface TextFace = new(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+
+    private readonly WriteableBitmap _lens = new(LensPixels, LensPixels, 96, 96, PixelFormats.Bgr32, null);
+    private readonly byte[] _lensData = new byte[LensPixels * LensPixels * 4];
+    private OverlaySession? _session;
+    private MonitorInfo? _monitor;
+    private ViewState _drawn;
+    private double _scale = 1;
+
+    /// <summary>Só o que afeta este monitor; evita redesenhar os outros a cada movimento do mouse.</summary>
+    private readonly record struct ViewState(PixelRect? Highlight, PixelRect? Selection, PixelPoint? Cursor, string? Size, bool Editing, string? Error);
+
+    public OverlayLayer()
+    {
+        IsHitTestVisible = false;
+        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.NearestNeighbor);
+    }
+
+    public double Scale
+    {
+        set { _scale = value; InvalidateVisual(); }
+    }
+
+    public void Attach(OverlaySession session, MonitorInfo monitor)
+    {
+        _session = session;
+        _monitor = monitor;
+        _drawn = default;
+        InvalidateVisual();
+    }
+
+    public void Detach()
+    {
+        _session = null;
+        InvalidateVisual();
+    }
+
+    public void Refresh()
+    {
+        if (_session is not null && CurrentState() != _drawn) InvalidateVisual();
+    }
+
+    private ViewState CurrentState()
+    {
+        var s = _session!;
+        PixelRect? Local(PixelRect? r) => r is { } v && v.Intersect(_monitor!.Bounds) is { IsEmpty: false } ? v : null;
+        var selection = Local(s.Selection);
+        return new(Local(s.Hover), selection,
+            s.ShowMagnifier && MonitorLayout.At(s.Monitors, s.Cursor) == _monitor ? s.Cursor : null,
+            selection is { } r && MonitorLayout.At(s.Monitors, new(r.X, r.Y)) == _monitor ? $"{r.Width} × {r.Height}" : null,
+            s.IsEditing, s.Error);
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        if (_session is null || _monitor is null) return;
+        _drawn = CurrentState();
+        var view = _monitor with { Scale = _scale };
+        var full = view.ToDip(_monitor.Bounds);
+        var accent = Frozen(SystemColors.AccentColor);
+
+        DrawDim(dc, full, (_drawn.Selection ?? _drawn.Highlight)?.Intersect(_monitor.Bounds) is { } hole ? view.ToDip(hole) : null);
+        if (_drawn.Highlight is { } h) DrawFrame(dc, view.ToDip(h.Intersect(_monitor.Bounds)), accent, 3, inside: true);
+        if (_drawn.Selection is { } sel)
+        {
+            var r = view.ToDip(sel);
+            DrawFrame(dc, r, accent, 1, inside: false);
+            if (!_drawn.Editing) DrawHandles(dc, r, accent);
+            if (_drawn.Size is { } size) DrawLabels(dc, r, full, size);
+        }
+        if (_drawn.Cursor is { } c) DrawLens(dc, view, full, c);
+    }
+
+    private static void DrawDim(DrawingContext dc, DipRect full, DipRect? hole)
+    {
+        if (hole is not { } h) { Fill(dc, Dim, 0, 0, full.Width, full.Height); return; }
+        Fill(dc, Dim, 0, 0, full.Width, h.Y);
+        Fill(dc, Dim, 0, h.Bottom, full.Width, full.Height);
+        Fill(dc, Dim, 0, h.Y, h.X, h.Bottom);
+        Fill(dc, Dim, h.Right, h.Y, full.Width, h.Bottom);
+    }
+
+    private static void Fill(DrawingContext dc, Brush brush, double l, double t, double r, double b)
+    {
+        if (r > l && b > t) dc.DrawRectangle(brush, null, new Rect(l, t, r - l, b - t));
+    }
+
+    /// <summary>Quatro retângulos em pixels inteiros: borda nítida em qualquer escala.</summary>
+    private void DrawFrame(DrawingContext dc, DipRect r, Brush brush, int thickness, bool inside)
+    {
+        double w = Math.Max(1, Math.Round(thickness * _scale)) / _scale, o = inside ? 0 : w;
+        double l = r.X - o, t = r.Y - o, right = r.Right + o, b = r.Bottom + o;
+        Fill(dc, brush, l, t, right, t + w);
+        Fill(dc, brush, l, b - w, right, b);
+        Fill(dc, brush, l, t, l + w, b);
+        Fill(dc, brush, right - w, t, right, b);
+    }
+
+    private static void DrawHandles(DrawingContext dc, DipRect r, Brush accent)
+    {
+        double cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
+        var border = new Pen(accent, 1.5);
+        foreach (var p in new Point[] { new(r.X, r.Y), new(cx, r.Y), new(r.Right, r.Y), new(r.X, cy), new(r.Right, cy), new(r.X, r.Bottom), new(cx, r.Bottom), new(r.Right, r.Bottom) })
+            dc.DrawEllipse(Brushes.White, border, p, 4, 4);
+    }
+
+    private void DrawLabels(DrawingContext dc, DipRect r, DipRect full, string size)
+    {
+        double top = DrawPill(dc, Text(size), r.X, r.Y - 34, full, Panel).Top;
+        if (_drawn.Editing) return;
+        var hint = Text(_drawn.Error ?? Texts.OverlayHint);
+        double height = hint.Height + Padding, y = r.Bottom + 8;
+        if (y + height > full.Height) y = r.Y >= top + height + 8 ? r.Y - 34 - height - 4 : r.Bottom - height - 8;
+        DrawPill(dc, hint, r.X, y, full, _drawn.Error is null ? Panel : ErrorPanel);
+    }
+
+    private static Rect DrawPill(DrawingContext dc, FormattedText text, double x, double y, DipRect full, Brush background)
+    {
+        double w = text.Width + Padding * 2, h = text.Height + Padding;
+        var box = new Rect(Math.Clamp(x, 4, Math.Max(4, full.Width - w - 4)), Math.Clamp(y, 4, Math.Max(4, full.Height - h - 4)), w, h);
+        dc.DrawRoundedRectangle(background, PanelBorder, box, 5, 5);
+        dc.DrawText(text, new Point(box.X + Padding, box.Y + Padding / 2));
+        return box;
+    }
+
+    private void DrawLens(DrawingContext dc, MonitorInfo view, DipRect full, PixelPoint cursor)
+    {
+        UpdateLens(cursor);
+        var color = _session!.Screen.ColorAt(cursor);
+        var position = Text($"{cursor.X}, {cursor.Y}");
+        var hex = Text(color?.ToString() ?? "");
+        double textHeight = position.Height + hex.Height + Padding * 1.5, w = LensSize, h = LensSize + textHeight;
+        var (x, y) = view.ToDip(cursor);
+        double left = x + LensGap + w > full.Width ? x - LensGap - w : x + LensGap;
+        double top = y + LensGap + h > full.Height ? y - LensGap - h : y + LensGap;
+        left = Snap(Math.Max(4, left));
+        top = Snap(Math.Max(4, top));
+
+        var box = new Rect(left, top, w, h);
+        dc.PushClip(new RectangleGeometry(box, 6, 6));
+        dc.DrawRectangle(Panel, null, box);
+        dc.DrawImage(_lens, new Rect(left, top, w, LensSize));
+        dc.Pop();
+        dc.DrawRoundedRectangle(null, PanelBorder, box, 6, 6);
+        var center = new Rect(left + LensRadius * LensZoom, top + LensRadius * LensZoom, LensZoom, LensZoom);
+        dc.DrawRectangle(null, LensMarkShadow, center);
+        dc.DrawRectangle(null, LensMark, center);
+
+        double textTop = top + LensSize + Padding / 2;
+        dc.DrawText(position, new Point(left + Padding, textTop));
+        double hexTop = textTop + position.Height + Padding / 2;
+        if (color is { } c)
+        {
+            dc.DrawRectangle(Frozen(Color.FromRgb(c.R, c.G, c.B)), PanelBorder, new Rect(left + Padding, hexTop + 2, 12, 12));
+            dc.DrawText(hex, new Point(left + Padding + 18, hexTop));
+        }
+    }
+
+    private void UpdateLens(PixelPoint cursor)
+    {
+        int i = 0;
+        for (int y = -LensRadius; y <= LensRadius; y++)
+            for (int x = -LensRadius; x <= LensRadius; x++, i += 4)
+            {
+                var c = _session!.Screen.ColorAt(new(cursor.X + x, cursor.Y + y)) ?? default;
+                (_lensData[i], _lensData[i + 1], _lensData[i + 2]) = (c.B, c.G, c.R);
+            }
+        _lens.WritePixels(new Int32Rect(0, 0, LensPixels, LensPixels), _lensData, LensPixels * 4, 0);
+    }
+
+    private double Snap(double dip) => Math.Round(dip * _scale) / _scale;
+
+    private FormattedText Text(string text) =>
+        new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, TextFace, 13, Brushes.White, _scale);
+
+    private static SolidColorBrush Frozen(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Pen FrozenPen(Color color, double thickness)
+    {
+        var pen = new Pen(Frozen(color), thickness);
+        pen.Freeze();
+        return pen;
+    }
+}

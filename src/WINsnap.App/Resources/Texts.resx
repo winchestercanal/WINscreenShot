@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AlreadyRunning" xml:space="preserve"><value>O app já está aberto. Procure o ícone na bandeja do sistema.</value></data>
+  <data name="RequiresWindows11" xml:space="preserve"><value>Este app precisa do Windows 11.</value></data>
+  <data name="SavedTo" xml:space="preserve"><value>Captura salva em {0}</value></data>
+  <data name="HotkeyInUse" xml:space="preserve"><value>O atalho {0} já está em uso por outro programa. Escolha outra combinação.</value></data>
+  <data name="HotkeyInvalid" xml:space="preserve"><value>Use Ctrl, Alt ou Win junto com uma letra ou número. PrintScreen e F1 a F24 podem ser usados sozinhos.</value></data>
+  <data name="PrintScreenTaken" xml:space="preserve"><value>O PrintScreen abre a Ferramenta de Captura do Windows. Desligue essa opção em Acessibilidade &gt; Teclado e tente de novo.</value></data>
+  <data name="OpenKeyboardSettings" xml:space="preserve"><value>Abrir configurações do teclado</value></data>
+  <data name="HotkeyTitle" xml:space="preserve"><value>Atalho de captura</value></data>
+  <data name="HotkeyInstruction" xml:space="preserve"><value>Pressione a nova combinação de teclas.</value></data>
+  <data name="Save" xml:space="preserve"><value>Salvar</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="MenuCapture" xml:space="preserve"><value>Capturar tela</value></data>
+  <data name="MenuChangeHotkey" xml:space="preserve"><value>Alterar atalho…</value></data>
+  <data name="MenuOpenFolder" xml:space="preserve"><value>Abrir pasta de capturas</value></data>
+  <data name="MenuAutoStart" xml:space="preserve"><value>Iniciar com o Windows</value></data>
+  <data name="MenuExit" xml:space="preserve"><value>Sair</value></data>
+  <data name="AutoStartFailed" xml:space="preserve"><value>Não foi possível alterar a inicialização com o Windows.</value></data>
+  <data name="SettingsSaveFailed" xml:space="preserve"><value>Não foi possível salvar as configurações.</value></data>
+  <data name="OpenFolderFailed" xml:space="preserve"><value>Não foi possível abrir a pasta de capturas.</value></data>
+  <data name="CaptureFailed" xml:space="preserve"><value>Não foi possível capturar a tela. Tente novamente.</value></data>
+  <data name="CopyFailed" xml:space="preserve"><value>Não foi possível copiar. Outro programa pode estar usando a área de transferência. Tente de novo.</value></data>
+  <data name="SaveFailed" xml:space="preserve"><value>Não foi possível salvar nessa pasta. Use F12 para escolher outro local.</value></data>
+  <data name="UnexpectedError" xml:space="preserve"><value>Ocorreu um erro inesperado e a captura foi cancelada.</value></data>
+  <data name="OverlayHint" xml:space="preserve"><value>Ctrl+C copiar   ·   Ctrl+S salvar   ·   F12 salvar como   ·   Esc cancelar</value></data>
+  <data name="PngFiles" xml:space="preserve"><value>Imagem PNG</value></data>
+  <data name="JpegFiles" xml:space="preserve"><value>Imagem JPEG</value></data>
+</root>
