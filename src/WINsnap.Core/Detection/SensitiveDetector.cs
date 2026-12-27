@@ -54,7 +54,36 @@ public sealed class SensitiveDetector(IEnumerable<string>? terms = null, IEnumer
                     found.Add(new(kind, line.BoundsOf(s.Start, s.Length), i, s.Start, s.Length));
                 }
         }
+        AddAddresses(result, found);
         return found;
+    }
+
+    /// <summary>Vem por último e cobre só o que sobrou: um CEP ou termo no meio não pode deixar o resto do endereço à vista.</summary>
+    private static void AddAddresses(OcrResult result, List<Detection> found)
+    {
+        var lines = result.Lines.Select((l, i) => (Text: new LineText(l), l.Bounds, Index: i)).Where(l => l.Text.Text.Length > 0).OrderBy(l => l.Bounds.Center.Y).ToList();
+        var addresses = new HashSet<int>();
+        foreach (var line in lines)
+        {
+            var above = lines.LastOrDefault(l => AddressRules.IsBelow(l.Bounds, line.Bounds));
+            foreach (var (start, length) in AddressRules.Find(line.Text.Text, above.Text?.Text, above.Text is not null && addresses.Contains(above.Index)))
+            {
+                addresses.Add(line.Index);
+                int at = start, end = start + length;
+                foreach (var t in found.Where(d => d.Line == line.Index && d.Start < end && d.Start + d.Length > start).OrderBy(d => d.Start).ToList())
+                {
+                    Add(at, t.Start);
+                    at = Math.Max(at, t.Start + t.Length);
+                }
+                Add(at, end);
+
+                void Add(int from, int to)
+                {
+                    if (to <= from || !line.Text.Text.AsSpan(from, to - from).ContainsAnyExcept(" ,.;:-–—/")) return;
+                    found.Add(new(SensitiveKind.Address, line.Text.BoundsOf(from, to - from), line.Index, from, to - from));
+                }
+            }
+        }
     }
 
     private IEnumerable<(SensitiveKind, IEnumerable<Span>)> Rules(string text)

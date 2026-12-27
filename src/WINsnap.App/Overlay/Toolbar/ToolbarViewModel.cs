@@ -39,6 +39,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
     [ObservableProperty] private bool _showStyles = true;
     [ObservableProperty] private bool _showText;
     [ObservableProperty] private bool _showReview;
+    [ObservableProperty] private bool _showBarColor;
     [ObservableProperty] private string _reviewStatus = "";
     [ObservableProperty] private IReadOnlyList<CategoryChip> _categories = [];
     [ObservableProperty] private bool _canCopyText;
@@ -85,7 +86,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
         {
             var text = value.Trim().TrimStart('#');
             if (text.Length == 6 && int.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int rgb))
-                Restyle(s => s with { Color = rgb });
+                SetColor(rgb);
             OnPropertyChanged();
         }
     }
@@ -126,11 +127,16 @@ public sealed partial class ToolbarViewModel : ObservableObject
         };
         FillTip = k == ToolKind.Text ? Texts.OptionBackground : Texts.OptionFill;
         _style = a.CurrentStyle!;
-        Swatches = [.. ToolStyle.Palette.Select(c => new Swatch(c, AnnotationRenderer.BrushFor(c), c == _style.Color))];
+        ShowSwatches(_style.Color);
         OnPropertyChanged(nameof(Size));
         OnPropertyChanged(nameof(Fill));
         OnPropertyChanged(nameof(Brush));
         OnPropertyChanged(nameof(BrushSize));
+    }
+
+    private void ShowSwatches(int color)
+    {
+        Swatches = [.. ToolStyle.Palette.Select(c => new Swatch(c, AnnotationRenderer.BrushFor(c), c == color))];
         OnPropertyChanged(nameof(Hex));
     }
 
@@ -160,6 +166,14 @@ public sealed partial class ToolbarViewModel : ObservableObject
         foreach (var e in Effects) e.IsActive = e.Kind == _session.Review.Effect;
         CategoryChip[] chips = [.. _session.Review.Categories.Select(c => new CategoryChip(c.Kind, $"{SensitiveNames.Of(c.Kind)}  {c.Count}", c.IsHidden))];
         if (!chips.SequenceEqual(Categories)) Categories = chips;
+        ShowBarColor = _session.Review.Effect == ToolKind.Bar;
+        int color = _session.Review.BarColor;
+        if (_kind is not null || _style?.Color != color || Swatches.Count == 0)
+        {
+            _kind = null; // ao voltar para uma ferramenta, as opções dela são recarregadas
+            _style = _session.Annotations.Styles[ToolKind.Bar] with { Color = color };
+            ShowSwatches(color);
+        }
         ReviewStatus = _session.IsScanning ? (chips.Length == 0 ? Texts.ScanRunning : Texts.ScanChecking) : chips.Length == 0 ? Texts.ScanNothing : Texts.ScanHint;
     }
 
@@ -170,7 +184,13 @@ public sealed partial class ToolbarViewModel : ObservableObject
     private void PickEffect(ToolItem effect) => _session.Edit(_ => _session.Review.SetEffect(effect.Kind!.Value));
 
     [RelayCommand]
-    private void PickColor(Swatch swatch) => Restyle(s => s with { Color = swatch.Color });
+    private void PickColor(Swatch swatch) => SetColor(swatch.Color);
+
+    private void SetColor(int rgb)
+    {
+        if (!ShowReview) Restyle(s => s with { Color = rgb });
+        else if (rgb != _session.Review.BarColor) _session.Edit(_ => _session.Review.SetBarColor(rgb));
+    }
 
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private void Undo() => _session.Edit(a => a.Undo());

@@ -126,4 +126,5 @@ public static class Texts
     public static string KindUserName => Get();
     public static string KindCustom => Get();
     public static string KindManual => Get();
+    public static string KindAddress => Get();
 }

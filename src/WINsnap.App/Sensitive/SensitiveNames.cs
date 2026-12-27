@@ -11,6 +11,7 @@ public static class SensitiveNames
         SensitiveKind.Phone => Texts.KindPhone,
         SensitiveKind.Document => Texts.KindDocument,
         SensitiveKind.PostalCode => Texts.KindPostalCode,
+        SensitiveKind.Address => Texts.KindAddress,
         SensitiveKind.Card => Texts.KindCard,
         SensitiveKind.PixKey => Texts.KindPixKey,
         SensitiveKind.IpAddress => Texts.KindIpAddress,

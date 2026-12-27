@@ -51,8 +51,8 @@ A imagem copiada, salva ou fixada é achatada e não guarda o original.
 
 ## Dados sensíveis
 
-- **H** procura na área e oculta na hora: e-mail, telefone, CPF e CNPJ (com dígitos conferidos), CEP, cartão (Luhn), chave Pix aleatória, IPv4 e IPv6, MAC, chave de produto, senhas e tokens comuns, e o nome de usuário em caminhos.
-- Na revisão, o X remove uma ocultação, um clique oculta uma palavra e um arrasto oculta uma área. O painel liga e desliga categorias e troca o estilo. Esc sai da revisão e mantém tudo oculto.
+- **H** procura na área e oculta na hora: e-mail, telefone, CPF e CNPJ (com dígitos conferidos), CEP, endereço (rua com número, ou o campo abaixo de um rótulo "Endereço"), cartão (Luhn), chave Pix aleatória, IPv4 e IPv6, MAC, chave de produto, senhas e tokens comuns, e o nome de usuário em caminhos.
+- Na revisão, o X remove uma ocultação, um clique oculta uma palavra e um arrasto oculta uma área. O painel liga e desliga categorias e troca o estilo e a cor da tarja. Esc sai da revisão e mantém tudo oculto.
 - Copiar ou salvar antes do fim da busca espera ela terminar. Se ela falhar, a captura não sai sem aviso.
 - "Dados sensíveis…", no menu da bandeja, guarda categorias desligadas, termos sempre ocultos e expressões regulares. Termos e expressões ficam em texto simples em `settings.json`.
 - Dois motores locais leem a imagem: o do Windows mostra o primeiro resultado e o PP-OCRv5 (PaddleOCR) completa. Em 552 amostras com fundo liso, letras de 12 a 20 px e três fontes, o do Windows sozinho permitiu achar 71% dos dados, e os dois juntos, 99,8%. Telas reais podem ter resultado pior: confira antes de compartilhar.

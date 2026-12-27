@@ -64,6 +64,9 @@ public sealed class AnnotationEditor
         SelectedId = null;
     }
 
+    /// <summary>Muda o estilo dos próximos objetos de um tipo.</summary>
+    public void SetDefaultStyle(ToolKind kind, ToolStyle style) => _styles[kind] = style;
+
     public void SetStyle(ToolStyle style)
     {
         if (StyleKind is not { } kind) return;

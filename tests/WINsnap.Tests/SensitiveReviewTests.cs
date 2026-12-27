@@ -67,6 +67,28 @@ public class SensitiveReviewTests
     }
 
     [Fact]
+    public void Cor_da_tarja_vale_para_as_atuais_e_as_proximas_e_desfaz()
+    {
+        var (e, r) = New();
+        Scan(r, "1", Found(SensitiveKind.Email, Mail));
+        r.SetBarColor(0x123456);
+        r.AddArea(Other, 1);
+        Assert.All(r.Hidden, a => Assert.Equal(0x123456, a.Style.Color));
+        Assert.Equal(0x123456, e.Styles[ToolKind.Bar].Color);
+        e.Undo();
+        e.Undo();
+        Assert.Equal(0, r.BarColor);
+    }
+
+    [Fact]
+    public void Linhas_vizinhas_nao_viram_uma_area_so()
+    {
+        var (_, r) = New();
+        Scan(r, "1", Found(SensitiveKind.Phone, new(100, 100, 200, 124)), Found(SensitiveKind.Phone, new(100, 114, 200, 138)));
+        Assert.Equal(2, r.Hidden.Count());
+    }
+
+    [Fact]
     public void Categoria_desativada_aparece_no_painel_mas_nao_oculta()
     {
         var (_, r) = New(SensitiveKind.Phone);

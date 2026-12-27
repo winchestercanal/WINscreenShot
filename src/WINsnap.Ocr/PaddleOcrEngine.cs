@@ -54,7 +54,42 @@ public sealed class PaddleOcrEngine : IOcrEngine
             MaxSideLen = MaxSide,
             RecMaxDegreeOfParallelism = Math.Clamp(cores / 3, 1, 6),
         });
-        return new OcrResult([.. raw.TextBlocks.Select(ToLine).Where(l => l.Words.Count > 0)]).Transform(1 / scale, 0, 0);
+        return new OcrResult([.. raw.TextBlocks.Select(b => Tighten(ToLine(b), input)).Where(l => l.Words.Count > 0)]).Transform(1 / scale, 0, 0);
+    }
+
+    /// <summary>
+    /// O modelo devolve caixas com folga vertical, que cobririam a linha vizinha. Corta nas faixas lisas acima e abaixo
+    /// do texto; sobre fundo com textura não há faixa lisa e a caixa fica como veio.
+    /// </summary>
+    private static OcrLine Tighten(OcrLine line, PixelBuffer image)
+    {
+        if (line.Words.Count == 0) return line;
+        var b = line.Bounds;
+        int left = Math.Clamp((int)b.Left, 0, image.Width - 1), right = Math.Clamp((int)b.Right, left + 1, image.Width);
+        int top = Math.Clamp((int)b.Top, 0, image.Height - 1), bottom = Math.Clamp((int)b.Bottom, top + 1, image.Height), middle = (top + bottom) / 2;
+        int gap = Math.Max(2, (int)(b.Height * 0.12)); // acentos e pingos ficam separados da letra
+        if (IsFlat(middle)) return line;
+        int first = Edge(-1, top - 1), last = Edge(1, bottom);
+        return new([.. line.Words.Select(w => w with { Bounds = new(w.Bounds.Left, Math.Max(w.Bounds.Top, first), w.Bounds.Right, Math.Min(w.Bounds.Bottom, last + 1)) })]);
+
+        int Edge(int step, int limit)
+        {
+            int ink = middle;
+            for (int y = middle; y != limit && Math.Abs(y - ink) <= gap; y += step)
+                if (!IsFlat(y)) ink = y;
+            return ink;
+        }
+
+        bool IsFlat(int y)
+        {
+            int min = 255, max = 0;
+            for (int x = left; x < right; x++)
+            {
+                int i = (y * image.Width + x) * 4, v = (image.Data[i] + 2 * image.Data[i + 1] + image.Data[i + 2]) / 4;
+                (min, max) = (Math.Min(min, v), Math.Max(max, v));
+            }
+            return max - min < 24;
+        }
     }
 
     private static OcrLine ToLine(TextBlock block)

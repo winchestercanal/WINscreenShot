@@ -105,6 +105,47 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <DataTemplate x:Key="ColorPicker" DataType="{x:Type t:ToolbarViewModel}">
+            <StackPanel Orientation="Horizontal">
+                <ItemsControl ItemsSource="{Binding Swatches}" Focusable="False" Margin="4,0,0,0" VerticalAlignment="Center">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type t:Swatch}">
+                            <Button Width="24" Height="24" Focusable="False"
+                                    Command="{Binding DataContext.PickColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                    CommandParameter="{Binding}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Grid Background="Transparent">
+                                            <Ellipse x:Name="Ring" Stroke="{DynamicResource BarAccent}" StrokeThickness="2" Visibility="Hidden" />
+                                            <Ellipse Margin="4" Fill="{Binding Brush}" Stroke="{DynamicResource BarBorder}" />
+                                        </Grid>
+                                        <ControlTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBox Width="72" Margin="6,0,0,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="24" MaxLength="7"
+                         Text="{Binding Hex, UpdateSourceTrigger=LostFocus}" ToolTip="{x:Static r:Texts.OptionHex}"
+                         Background="{DynamicResource BarHover}" Foreground="{DynamicResource BarText}" CaretBrush="{DynamicResource BarText}" BorderThickness="0" Padding="4,0">
+                    <TextBox.Template>
+                        <ControlTemplate TargetType="TextBox">
+                            <Border Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" />
+                            </Border>
+                        </ControlTemplate>
+                    </TextBox.Template>
+                </TextBox>
+            </StackPanel>
+        </DataTemplate>
     </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
@@ -161,6 +202,8 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ColorPicker}" Focusable="False" VerticalAlignment="Center" DockPanel.Dock="Left"
+                                    Visibility="{Binding ShowBarColor, Converter={StaticResource Visible}}" />
                     <TextBlock Text="{Binding ReviewStatus}" VerticalAlignment="Center" Margin="10,0" TextWrapping="Wrap" />
                 </DockPanel>
                 <ItemsControl ItemsSource="{Binding Categories}" Focusable="False">
@@ -187,43 +230,7 @@
             </StackPanel>
             <StackPanel Orientation="Horizontal" Visibility="{Binding ShowStyles, Converter={StaticResource Visible}}">
                 <StackPanel Orientation="Horizontal" Visibility="{Binding SupportsColor, Converter={StaticResource Visible}}">
-                <ItemsControl ItemsSource="{Binding Swatches}" Focusable="False" Margin="4,0,0,0" VerticalAlignment="Center">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type t:Swatch}">
-                            <Button Width="24" Height="24" Focusable="False"
-                                    Command="{Binding DataContext.PickColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                    CommandParameter="{Binding}">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Grid Background="Transparent">
-                                            <Ellipse x:Name="Ring" Stroke="{DynamicResource BarAccent}" StrokeThickness="2" Visibility="Hidden" />
-                                            <Ellipse Margin="4" Fill="{Binding Brush}" Stroke="{DynamicResource BarBorder}" />
-                                        </Grid>
-                                        <ControlTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBox Width="72" Margin="6,0,0,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="24" MaxLength="7"
-                         Text="{Binding Hex, UpdateSourceTrigger=LostFocus}" ToolTip="{x:Static r:Texts.OptionHex}"
-                         Background="{DynamicResource BarHover}" Foreground="{DynamicResource BarText}" CaretBrush="{DynamicResource BarText}" BorderThickness="0" Padding="4,0">
-                    <TextBox.Template>
-                        <ControlTemplate TargetType="TextBox">
-                            <Border Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
-                                <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" />
-                            </Border>
-                        </ControlTemplate>
-                    </TextBox.Template>
-                </TextBox>
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ColorPicker}" Focusable="False" VerticalAlignment="Center" />
                 <Rectangle Style="{StaticResource Separator}" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="4,0,0,0" Visibility="{Binding SupportsSize, Converter={StaticResource Visible}}">

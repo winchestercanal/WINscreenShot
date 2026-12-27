@@ -3,7 +3,7 @@ using WINsnap.Core.Annotations;
 namespace WINsnap.Core.Detection;
 
 /// <summary>Categorias de dados sensíveis, na ordem em que aparecem no painel. Manual são as áreas que o usuário acrescentou.</summary>
-public enum SensitiveKind { Email, Phone, Document, PostalCode, Card, PixKey, IpAddress, MacAddress, ProductKey, Secret, UserName, Custom, Manual }
+public enum SensitiveKind { Email, Phone, Document, PostalCode, Address, Card, PixKey, IpAddress, MacAddress, ProductKey, Secret, UserName, Custom, Manual }
 
 /// <summary>Um dado encontrado. Guarda só a posição, nunca o conteúdo.</summary>
 /// <param name="Bounds">Na mesma escala do resultado do OCR.</param>

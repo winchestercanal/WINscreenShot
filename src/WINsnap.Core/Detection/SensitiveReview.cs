@@ -21,6 +21,8 @@ public sealed class SensitiveReview(AnnotationEditor annotations, ToolKind effec
 
     /// <summary>Estilo em uso. Vem das próprias áreas para acompanhar o desfazer.</summary>
     public ToolKind Effect => Hidden.LastOrDefault()?.Kind ?? _effect;
+    /// <summary>Cor da tarja sólida.</summary>
+    public int BarColor => Hidden.LastOrDefault(a => a.Kind == ToolKind.Bar)?.Style.Color ?? annotations.Styles[ToolKind.Bar].Color;
     /// <summary>Retângulo sendo arrastado para acrescentar uma área.</summary>
     public RectD? Draft { get; set; }
 
@@ -94,6 +96,13 @@ public sealed class SensitiveReview(AnnotationEditor annotations, ToolKind effec
         annotations.Apply(items => [.. items.Select(a => a.Source is null ? a : WithEffect(a, effect))]);
     }
 
+    /// <summary>Troca a cor de todas as tarjas da revisão e das próximas.</summary>
+    public void SetBarColor(int rgb)
+    {
+        annotations.SetDefaultStyle(ToolKind.Bar, annotations.Styles[ToolKind.Bar] with { Color = rgb });
+        annotations.Apply(items => [.. items.Select(a => a.Source is null || a.Kind != ToolKind.Bar ? a : a with { Style = a.Style with { Color = rgb } })]);
+    }
+
     public void Remove(Guid id)
     {
         if (Hidden.FirstOrDefault(a => a.Id == id) is not { } item) return;
@@ -131,7 +140,7 @@ public sealed class SensitiveReview(AnnotationEditor annotations, ToolKind effec
     private static bool Covers(RectD a, RectD b)
     {
         double w = Math.Min(a.Right, b.Right) - Math.Max(a.Left, b.Left), h = Math.Min(a.Bottom, b.Bottom) - Math.Max(a.Top, b.Top);
-        return w > 0 && h > 0 && w * h >= 0.5 * Math.Min(a.Width * a.Height, b.Width * b.Height);
+        return w > 0 && h >= 0.6 * Math.Min(a.Height, b.Height) && w * h >= 0.5 * Math.Min(a.Width * a.Height, b.Width * b.Height);
     }
 
     private static RectD Union(RectD a, RectD b) =>

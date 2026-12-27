@@ -120,4 +120,5 @@
   <data name="KindUserName" xml:space="preserve"><value>Nome de usuário</value></data>
   <data name="KindCustom" xml:space="preserve"><value>Seus termos</value></data>
   <data name="KindManual" xml:space="preserve"><value>Adicionados</value></data>
+  <data name="KindAddress" xml:space="preserve"><value>Endereço</value></data>
 </root>

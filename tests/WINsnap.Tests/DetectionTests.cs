@@ -86,6 +86,44 @@ public class DetectionTests
     [InlineData("commit 2f1dd9b em D:/Claude/WINsnap/src")]
     public void Nao_confunde(string line) => Assert.Empty(Find(line));
 
+    [Theory]
+    [InlineData("mora na Rua das Flores, 123 desde 2020", "Rua das Flores, 123")]
+    [InlineData("R. Doutor João Silva, 515 - Jardim Indianópolis, Campinas - SP", "R. Doutor João Silva, 515 - Jardim Indianópolis, Campinas - SP")]
+    [InlineData("Visão Animal - Centro - R. Advogado Luíz Gama, 124...", "R. Advogado Luíz Gama, 124...")]
+    [InlineData("Av. Paulista 1578, apto 42, Bela Vista", "Av. Paulista 1578, apto 42, Bela Vista")]
+    [InlineData("RUA XV DE NOVEMBRO, S/N", "RUA XV DE NOVEMBRO, S/N")]
+    [InlineData("Endereço: Quadra 5 Lote 12, Brasília", "Quadra 5 Lote 12, Brasília")]
+    [InlineData("ship to 1600 Pennsylvania Avenue NW", "1600 Pennsylvania Avenue NW")]
+    [InlineData("742 Evergreen Terrace St, Springfield, IL 62704", "742 Evergreen Terrace St, Springfield, IL 62704")]
+    public void Encontra_enderecos(string line, string expected) => Assert.Equal([$"Address={expected}"], Find(line));
+
+    [Theory]
+    [InlineData("a rua estava cheia em 2020")]
+    [InlineData("custa R$ 1.250,00 ou R 20")]
+    [InlineData("Avenida Paulista e Campinas - SP")]
+    [InlineData("Endereço de e-mail")]
+    [InlineData("Al Pacino e Rod Stewart")]
+    [InlineData("o largo de 20 cm e a estrada de 3 km")]
+    public void Nao_confunde_com_endereco(string line) => Assert.Empty(Find(line));
+
+    [Fact]
+    public void Endereco_em_formulario_usa_o_rotulo_de_cima_e_a_linha_seguinte()
+    {
+        string[] Kinds(params string[] lines) => [.. new SensitiveDetector().Detect(Page(lines)).OrderBy(d => d.Line).ThenBy(d => d.Start).Select(d => $"{d.Line}:{d.Kind}={lines[d.Line].Substring(d.Start, d.Length)}")];
+        Assert.Equal(["1:Address=Sítio Boa Vista, km 12"], Kinds("Endereço de casa", "Sítio Boa Vista, km 12", "Telefone"));
+        Assert.Empty(Kinds("Endereço comercial", "Adicionar", "Senha do Google", "Última alteração: 10 de fev. de 2023"));
+        Assert.Empty(Kinds("Outros endereços", "Idioma", "Português (Brasil)"));
+        Assert.Equal(["0:Address=Rua das Flores, 123", "1:Address=Jardim Sul, Campinas - SP", "2:PostalCode=13010-100"],
+            Kinds("Rua das Flores, 123", "Jardim Sul, Campinas - SP", "13010-100"));
+    }
+
+    [Fact]
+    public void Termo_ou_CEP_no_meio_nao_deixa_o_resto_do_endereco_a_vista()
+    {
+        Assert.Equal(["Address=Rua das ", "Custom=Flores", "Address=, 123 - Centro - ", "PostalCode=13010-100"],
+            Find("Rua das Flores, 123 - Centro - 13010-100", new(["Flores"])));
+    }
+
     [Fact]
     public void Varios_dados_na_mesma_linha()
     {
