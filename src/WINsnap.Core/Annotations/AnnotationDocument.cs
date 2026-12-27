@@ -30,6 +30,13 @@ public sealed class AnnotationDocument
         if (i >= 0) Change(Items.RemoveAt(i), null);
     }
 
+    /// <summary>Muda vários itens em um único passo do desfazer.</summary>
+    public void Apply(Func<ImmutableList<Annotation>, ImmutableList<Annotation>> change, string? merge = null)
+    {
+        var items = change(Items);
+        if (!items.SequenceEqual(Items)) Change(items, merge);
+    }
+
     public void Undo() => Swap(_undo, _redo);
     public void Redo() => Swap(_redo, _undo);
 

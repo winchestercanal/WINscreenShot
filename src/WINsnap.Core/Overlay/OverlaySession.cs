@@ -1,29 +1,35 @@
 using WINsnap.Core.Annotations;
+using WINsnap.Core.Detection;
 using WINsnap.Core.Geometry;
 using WINsnap.Core.Imaging;
 using WINsnap.Core.Ocr;
 
 namespace WINsnap.Core.Overlay;
 
-public enum CursorShape { Cross, Text, Move, Horizontal, Vertical, DiagonalDown, DiagonalUp }
+public enum CursorShape { Cross, Text, Hand, Move, Horizontal, Vertical, DiagonalDown, DiagonalUp }
 
 /// <summary>Estado de uma captura congelada, sem dependência de interface gráfica.</summary>
 public sealed class OverlaySession
 {
     private const int DragThresholdDip = 4;
     private const int HandleToleranceDip = 7;
+    /// <summary>Raio do botão que remove uma detecção, também usado no desenho.</summary>
+    public const double RemoveRadiusDip = 8;
 
     private readonly IReadOnlyList<PixelRect> _windows;
     private readonly SelectionEditor _editor;
     private PixelPoint? _pressed;
+    private PointD? _areaStart;
+    private PixelRect? _scanned;
     private bool _pickWindow, _dragging, _dragView, _selectingText;
 
     /// <param name="windows">Janelas visíveis, da frente para trás.</param>
-    public OverlaySession(FrozenScreen screen, IReadOnlyList<PixelRect> windows, PixelPoint cursor, AnnotationEditor annotations)
+    public OverlaySession(FrozenScreen screen, IReadOnlyList<PixelRect> windows, PixelPoint cursor, AnnotationEditor annotations, SensitiveReview? review = null)
     {
         Screen = screen;
         Monitors = [.. screen.Frames.Select(f => f.Monitor)];
         Annotations = annotations;
+        Review = review ?? new(annotations, ToolKind.Bar, new HashSet<SensitiveKind>());
         _windows = windows;
         _editor = new SelectionEditor(screen.Bounds);
         Cursor = cursor;
@@ -36,6 +42,8 @@ public sealed class OverlaySession
     public event Action<PixelColor>? ColorPicked;
     /// <summary>O modo Texto precisa reconhecer a área de novo.</summary>
     public event Action? TextNeeded;
+    /// <summary>A área precisa ser analisada em busca de dados sensíveis.</summary>
+    public event Action? ScanNeeded;
     /// <summary>Área definida em uma captura direta de texto.</summary>
     public event Action? TextAreaChosen;
 
@@ -46,6 +54,11 @@ public sealed class OverlaySession
     /// <summary>Captura aberta pelo atalho de texto: definir a área já copia o texto.</summary>
     public bool IsTextCapture { get; init; }
     public bool TextMode { get; private set; }
+    public SensitiveReview Review { get; }
+    /// <summary>Revisão dos dados sensíveis: remover, acrescentar e escolher categorias.</summary>
+    public bool ReviewMode { get; private set; }
+    /// <summary>A análise ainda não terminou.</summary>
+    public bool IsScanning { get; private set; }
     /// <summary>Texto reconhecido, ou nulo enquanto a leitura não termina.</summary>
     public TextSelection? Text { get; private set; }
     /// <summary>Pixel da captura sob o mouse, já descontado o zoom.</summary>
@@ -74,12 +87,13 @@ public sealed class OverlaySession
         Error = null;
         var handle = SelectionHandleAt(p);
         if (Selection is null) (_pressed, _pickWindow) = (p, pickWindow);
-        else if (handle is not (SelectionHandle.None or SelectionHandle.Move) && (TextMode || Annotations.HandleAt(Center(p), ReachAtCursor) is null))
+        else if (RemoveButtonAt(Center(p)) is null && handle is not (SelectionHandle.None or SelectionHandle.Move) && (TextMode || ReviewMode || Annotations.HandleAt(Center(p), ReachAtCursor) is null))
         {
             Annotations.FinishText();
             _editor.BeginEdit(handle, p);
         }
         else if (TextMode) SelectText(Center(p), isDoubleClick);
+        else if (ReviewMode) PressReview(p);
         else if (!Annotations.PointerDown(Center(p), ScaleAtCursor, Selection.Value.Contains(p), isDoubleClick, ZoomAtCursor) && Annotations.Tool is null)
         {
             if (handle == SelectionHandle.Move) _editor.BeginEdit(handle, p);
@@ -100,6 +114,8 @@ public sealed class OverlaySession
         }
         _editor.Update(p);
         if (_selectingText) Text?.Extend(Center(p));
+        if (_areaStart is { } area && (Review.Draft is not null || area.DistanceTo(Center(p)) >= Scaled(DragThresholdDip)))
+            Review.Draft = Clip(RectD.FromPoints(area, Center(p)));
         Annotations.PointerMove(Center(p), constrain);
         Hover = Selection is null ? FindTarget(p) : null;
         Notify();
@@ -110,6 +126,7 @@ public sealed class OverlaySession
         PointerMove(p, constrain);
         p = Cursor;
         (_dragging, _selectingText) = (false, false);
+        ReleaseReview();
         bool click = _pressed is not null && Selection is null;
         _pressed = null;
         if (click && !_pickWindow && !IsTextCapture && Screen.ColorAt(p) is { } color)
@@ -127,7 +144,7 @@ public sealed class OverlaySession
         _editor.End();
         Annotations.PointerUp();
         Hover = Selection is null ? FindTarget(p) : null;
-        if (areaChanged) RefreshText();
+        if (areaChanged) AreaChanged();
         Notify();
         if (areaChanged && IsTextCapture && Selection is not null) TextAreaChosen?.Invoke();
     }
@@ -135,8 +152,9 @@ public sealed class OverlaySession
     /// <summary>Cancela um arrasto em andamento. Retorna false se não havia nenhum.</summary>
     public bool CancelPointer()
     {
-        if (_pressed is null && !IsEditing && !Annotations.IsDragging) return false;
+        if (_pressed is null && !IsEditing && !Annotations.IsDragging && _areaStart is null) return false;
         _pressed = null;
+        (_areaStart, Review.Draft) = (null, null);
         _dragging = false;
         _editor.CancelEdit();
         Annotations.CancelDrag();
@@ -150,7 +168,7 @@ public sealed class OverlaySession
     {
         if (CancelPointer()) return true;
         if (Text is { HasSelection: true }) Text.Clear();
-        else if (TextMode) LeaveTextMode();
+        else if (TextMode || ReviewMode) LeaveModes();
         else if (!Annotations.Escape())
         {
             if (!View.IsZoomed) return false;
@@ -165,7 +183,7 @@ public sealed class OverlaySession
     {
         var before = Annotations.Visible;
         action(Annotations);
-        if (Annotations.Tool is not null) LeaveTextMode();
+        if (Annotations.Tool is not null) LeaveModes();
         else if (before != Annotations.Visible) RefreshText(); // o que está oculto não pode ser lido
         Notify();
     }
@@ -173,14 +191,75 @@ public sealed class OverlaySession
     public void ToggleTextMode()
     {
         if (Selection is null) return;
-        if (TextMode) LeaveTextMode();
+        if (TextMode) LeaveModes();
         else
         {
+            LeaveModes();
             Annotations.SelectTool(null);
             TextMode = true;
             RefreshText();
         }
         Notify();
+    }
+
+    /// <summary>Procura e oculta os dados sensíveis, ou volta à revisão se a área já foi analisada.</summary>
+    public void ToggleReviewMode()
+    {
+        if (Selection is null) return;
+        if (ReviewMode) LeaveModes();
+        else
+        {
+            LeaveModes();
+            Annotations.SelectTool(null);
+            ReviewMode = true;
+            if (_scanned != Selection) Rescan();
+        }
+        Notify();
+    }
+
+    public void EndScan()
+    {
+        IsScanning = false;
+        Notify();
+    }
+
+    private void Rescan()
+    {
+        _scanned = Selection;
+        Review.Restart();
+        IsScanning = true;
+        ScanNeeded?.Invoke();
+    }
+
+    private void AreaChanged()
+    {
+        RefreshText();
+        if (Selection is not null && _scanned is not null && _scanned != Selection) Rescan();
+    }
+
+    /// <summary>Detecção cujo botão de remover está sob o ponto.</summary>
+    private Annotation? RemoveButtonAt(PointD p) => ReviewMode
+        ? Review.Hidden.LastOrDefault(a => p.DistanceTo(new(a.Bounds.Right, a.Bounds.Top)) <= (RemoveRadiusDip + 2) * ReachAtCursor)
+        : null;
+
+    private void PressReview(PixelPoint p)
+    {
+        if (RemoveButtonAt(Center(p)) is { } a) Review.Remove(a.Id);
+        else if (Selection!.Value.Contains(p)) _areaStart = Center(p);
+    }
+
+    private void ReleaseReview()
+    {
+        if (_areaStart is not { } start) return;
+        if (Review.Draft is not { } area) Review.AddWordAt(start, ScaleAtCursor);
+        else if (area.Width >= 1 && area.Height >= 1) Review.AddArea(area, ScaleAtCursor);
+        (_areaStart, Review.Draft) = (null, null);
+    }
+
+    private RectD Clip(RectD r)
+    {
+        var s = Selection!.Value;
+        return new(Math.Clamp(r.Left, s.X, s.Right), Math.Clamp(r.Top, s.Y, s.Bottom), Math.Clamp(r.Right, s.X, s.Right), Math.Clamp(r.Bottom, s.Y, s.Bottom));
     }
 
     public void SetText(TextSelection? text)
@@ -197,7 +276,7 @@ public sealed class OverlaySession
     }
 
     /// <summary>Volta ao modo de seleção de objetos.</summary>
-    public void LeaveTextMode() => (TextMode, Text, _selectingText) = (false, null, false);
+    public void LeaveModes() => (TextMode, Text, _selectingText, ReviewMode) = (false, null, false, false);
 
     private void RefreshText()
     {
@@ -239,13 +318,13 @@ public sealed class OverlaySession
 
     public void Nudge(int dx, int dy)
     {
-        if (!TextMode && Annotations.Nudge(dx, dy)) { Notify(); return; }
+        if (!TextMode && !ReviewMode && Annotations.Nudge(dx, dy)) { Notify(); return; }
         _editor.Nudge(dx, dy);
-        RefreshText();
+        AreaChanged();
         Notify();
     }
 
-    public void NudgeSize(int dx, int dy) { _editor.NudgeSize(dx, dy); RefreshText(); Notify(); }
+    public void NudgeSize(int dx, int dy) { _editor.NudgeSize(dx, dy); AreaChanged(); Notify(); }
 
     public void SetError(string? message) { Error = message; Notify(); }
 
@@ -255,10 +334,12 @@ public sealed class OverlaySession
         {
             if (Selection is not { } selection) return CursorShape.Cross;
             var p = Center(Cursor);
-            if (!TextMode && Annotations.HandleAt(p, ReachAtCursor) is { } i) return ShapeOf(Annotations.Selected!, i);
+            if (RemoveButtonAt(p) is not null) return CursorShape.Hand;
+            if (!TextMode && !ReviewMode && Annotations.HandleAt(p, ReachAtCursor) is { } i) return ShapeOf(Annotations.Selected!, i);
             var handle = SelectionHandleAt(Cursor);
             if (handle is not (SelectionHandle.None or SelectionHandle.Move)) return ShapeOf(handle);
             if (TextMode) return selection.Contains(Cursor) ? CursorShape.Text : CursorShape.Cross;
+            if (ReviewMode) return CursorShape.Cross;
             if (Annotations.ObjectAt(p, ReachAtCursor) is { } o)
                 return Annotations.Tool == ToolKind.Text && o.Kind == ToolKind.Text ? CursorShape.Text : CursorShape.Move;
             if (Annotations.Tool is { } tool) return tool == ToolKind.Text && selection.Contains(Cursor) ? CursorShape.Text : CursorShape.Cross;

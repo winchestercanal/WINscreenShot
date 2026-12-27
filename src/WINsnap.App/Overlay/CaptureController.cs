@@ -3,10 +3,12 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using WINsnap.App.Resources;
+using WINsnap.App.Sensitive;
 using WINsnap.App.Services;
 using WINsnap.App.Shell;
 using WINsnap.Capture;
 using WINsnap.Core.Annotations;
+using WINsnap.Core.Detection;
 using WINsnap.Core.Diagnostics;
 using WINsnap.Core.Geometry;
 using WINsnap.Core.Imaging;
@@ -28,15 +30,19 @@ public sealed class CaptureController
     private OverlaySession? _session;
     private RedactionLayer? _redactions;
     private readonly IOcrEngine _ocr;
+    private readonly SensitiveScanner _scanner;
+    /// <summary>Resultado da busca: false se ela ficou incompleta.</summary>
+    private Task<bool> _scan = Task.FromResult(true);
     private bool _busy, _reading;
 
-    public CaptureController(IScreenCapturer capturer, OverlayPresenter overlay, CaptureExporter exporter, SettingsStore settings, IOcrEngine ocr)
+    public CaptureController(IScreenCapturer capturer, OverlayPresenter overlay, CaptureExporter exporter, SettingsStore settings, IOcrEngine ocr, SensitiveScanner scanner)
     {
         _capturer = capturer;
         _overlay = overlay;
         _exporter = exporter;
         _settings = settings;
         _ocr = ocr;
+        _scanner = scanner;
         overlay.KeyPressed += OnKey;
         overlay.ActionRequested += Run;
     }
@@ -81,6 +87,7 @@ public sealed class CaptureController
             _redactions = new RedactionLayer(screen, e => Log.Error("Ocultação", e));
             _session.ColorPicked += color => _ = CopyColorAsync(color);
             _session.TextNeeded += () => _ = ReadTextAsync();
+            _session.ScanNeeded += () => { if (_scan.IsCompleted) _scan = ScanAsync(); };
             _session.TextAreaChosen += () => _ = ExtractTextAsync();
             double visible = 0;
             await _overlay.ShowAsync(_session, _redactions, () => visible = Stopwatch.GetElapsedTime(start).TotalMilliseconds);
@@ -115,7 +122,7 @@ public sealed class CaptureController
             case (Key.Z, ModifierKeys.Control): session.Edit(a => a.Undo()); break;
             case (Key.Y, ModifierKeys.Control) or (Key.Z, ModifierKeys.Control | ModifierKeys.Shift): session.Edit(a => a.Redo()); break;
             case (Key.A, ModifierKeys.Control): session.SelectAllText(); break;
-            case (Key.Delete or Key.Back, _) when !session.TextMode: session.Edit(a => a.DeleteSelected()); break;
+            case (Key.Delete or Key.Back, _) when !session.TextMode && !session.ReviewMode: session.Edit(a => a.DeleteSelected()); break;
             case (_, ModifierKeys.None) when session.ShowToolbar && _overlay.SelectToolByKey(key): break;
             default: Nudge(session, key, modifiers); break;
         }
@@ -137,8 +144,12 @@ public sealed class CaptureController
         }
     }
 
-    private OverlaySession NewSession(FrozenScreen screen, IReadOnlyList<PixelRect> windows, bool textOnly = false) =>
-        new(screen, windows, NativeMethods.CursorPosition, new AnnotationEditor(_settings.Current.ToolStyles, AnnotationRenderer.MeasureText)) { IsTextCapture = textOnly };
+    private OverlaySession NewSession(FrozenScreen screen, IReadOnlyList<PixelRect> windows, bool textOnly = false)
+    {
+        var settings = _settings.Current;
+        var editor = new AnnotationEditor(settings.ToolStyles, AnnotationRenderer.MeasureText);
+        return new(screen, windows, NativeMethods.CursorPosition, editor, new SensitiveReview(editor, settings.EffectiveSensitiveEffect, settings.SensitiveOff)) { IsTextCapture = textOnly };
+    }
 
     private async Task CopyColorAsync(PixelColor color)
     {
@@ -174,12 +185,42 @@ public sealed class CaptureController
                 }
                 catch (Exception e)
                 {
-                    session.LeaveTextMode();
+                    session.LeaveModes();
                     ReportOcrFailure(session, e);
                 }
             }
         }
         finally { _reading = false; }
+    }
+
+    /// <summary>Procura dados sensíveis na área. Se ela mudar no meio, procura de novo.</summary>
+    private async Task<bool> ScanAsync()
+    {
+        bool complete = true;
+        while (_session is { IsScanning: true, Selection: { } area } session)
+        {
+            long start = Stopwatch.GetTimestamp();
+            var step = $"sensiveis:{Guid.NewGuid()}";
+            complete = false;
+            try
+            {
+                var image = await HiddenImageAsync(session, area, a => a.Source is null or SensitiveKind.Manual);
+                complete = await _scanner.ScanAsync(image, r =>
+                {
+                    if (session != _session || session.Selection != area) return;
+                    var text = r.Text.Transform(1, area.X, area.Y);
+                    session.Edit(_ => session.Review.Add(text, r.Detections.Select(d => d with { Bounds = OcrResult.Transform(d.Bounds, 1, area.X, area.Y) }),
+                        p => MonitorLayout.At(session.Monitors, new((int)p.X, (int)p.Y)).Scale, step));
+                    Log.Info($"Dados sensíveis em {area.Width}x{area.Height}: leitura em {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
+                });
+            }
+            catch (Exception e) { Log.Error("Busca de dados sensíveis", e); }
+            if (session != _session) return complete;
+            if (session.Selection != area) continue;
+            if (!complete) session.SetError(Texts.ScanFailed);
+            session.EndScan();
+        }
+        return complete;
     }
 
     /// <summary>Captura direta de texto: copia e fecha. Se falhar, a captura continua na tela.</summary>
@@ -208,13 +249,19 @@ public sealed class CaptureController
     private async Task<OcrResult> RecognizeAsync(OverlaySession session, PixelRect area)
     {
         long start = Stopwatch.GetTimestamp();
-        var hidden = session.Annotations.Visible.Where(a => a.Kind.IsRedaction()).ToList();
-        var redactions = _redactions!;
-        var crop = await Task.Run(() => session.Screen.Crop(area));
-        var image = hidden.Count == 0 ? crop : AnnotationRenderer.Compose(crop, area, hidden, redactions);
+        var image = await HiddenImageAsync(session, area, _ => true);
         var result = await _ocr.RecognizeAsync(image);
         Log.Info($"Texto de {area.Width}x{area.Height} lido em {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
         return result.Transform(1, area.X, area.Y);
+    }
+
+    /// <summary>A área com as ocultações escolhidas já aplicadas.</summary>
+    private async Task<PixelBuffer> HiddenImageAsync(OverlaySession session, PixelRect area, Func<Annotation, bool> include)
+    {
+        var hidden = session.Annotations.Visible.Where(a => a.Kind.IsRedaction() && include(a)).ToList();
+        var redactions = _redactions!;
+        var crop = await Task.Run(() => session.Screen.Crop(area));
+        return hidden.Count == 0 ? crop : AnnotationRenderer.Compose(crop, area, hidden, redactions);
     }
 
     private void ReportOcrFailure(OverlaySession session, Exception e)
@@ -325,6 +372,16 @@ public sealed class CaptureController
         if (_session is not { Target: { } area } session) return;
         _busy = true;
         session.CancelPointer();
+        if (session.IsScanning)
+        {
+            // Sair antes do fim da busca, ou sem avisar que ela falhou, poderia deixar um dado exposto.
+            bool complete = await _scan;
+            if (session != _session || !complete)
+            {
+                _busy = false;
+                return;
+            }
+        }
         _overlay.Hide();
         try
         {
@@ -346,17 +403,18 @@ public sealed class CaptureController
     private void Finish()
     {
         _overlay.Close();
-        if (_session is { } session) RememberStyles(session.Annotations.Styles);
+        if (_session is { } session) Remember(session);
         _session = null;
         _redactions = null;
         ReleaseMemory();
     }
 
-    private void RememberStyles(IReadOnlyDictionary<ToolKind, ToolStyle> styles)
+    private void Remember(OverlaySession session)
     {
+        var (styles, effect) = (session.Annotations.Styles, session.Review.Effect);
         var changed = styles.Where(s => s.Value != (_settings.Current.ToolStyles.GetValueOrDefault(s.Key) ?? ToolStyle.DefaultFor(s.Key))).ToList();
-        if (changed.Count == 0) return;
-        try { _settings.Save(_settings.Current with { ToolStyles = new(styles) }); }
+        if (changed.Count == 0 && effect == _settings.Current.EffectiveSensitiveEffect) return;
+        try { _settings.Save(_settings.Current with { ToolStyles = new(styles), SensitiveEffect = effect }); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Estilos das ferramentas", e); }
     }
 

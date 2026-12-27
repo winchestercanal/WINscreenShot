@@ -144,18 +144,41 @@
             </StackPanel>
         </Border>
         <Border x:Name="Options" Grid.Row="2" Style="{StaticResource Panel}">
-            <Grid Height="32">
-            <StackPanel Orientation="Horizontal">
-                <StackPanel.Style>
-                    <Style TargetType="StackPanel">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding ShowStyles}" Value="False">
-                                <Setter Property="Visibility" Value="Visible" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </StackPanel.Style>
+            <Grid MinHeight="32">
+            <StackPanel MaxWidth="640" Margin="6,4" Visibility="{Binding ShowReview, Converter={StaticResource Visible}}">
+                <DockPanel>
+                    <ItemsControl ItemsSource="{Binding Effects}" Focusable="False" DockPanel.Dock="Left">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type t:ToolItem}">
+                                <ToggleButton x:Name="Effect" Style="{StaticResource BarButton}" ToolTip="{Binding Name}" IsChecked="{Binding IsActive, Mode=OneWay}"
+                                              Command="{Binding DataContext.PickEffectCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                    <Path Data="{Binding Icon}" Width="16" Height="16" StrokeThickness="1.4" StrokeLineJoin="Round"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="{Binding Foreground, ElementName=Effect}" />
+                                </ToggleButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding ReviewStatus}" VerticalAlignment="Center" Margin="10,0" TextWrapping="Wrap" />
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding Categories}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type t:CategoryChip}">
+                            <ToggleButton x:Name="Chip" Style="{StaticResource BarButton}" Width="NaN" Height="26" Margin="0,4,6,0" AutomationProperties.Name="{Binding Text}"
+                                          IsChecked="{Binding IsOn, Mode=OneWay}"
+                                          Command="{Binding DataContext.ToggleCategoryCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                <TextBlock Text="{Binding Text}" Margin="10,0" Foreground="{Binding Foreground, ElementName=Chip}" />
+                            </ToggleButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Visibility="{Binding ShowText, Converter={StaticResource Visible}}">
                 <TextBlock Text="{Binding TextStatus}" VerticalAlignment="Center" Margin="10,0" />
                 <Button Style="{StaticResource BarButton}" Width="NaN" AutomationProperties.Name="{Binding CopyTextLabel}" IsEnabled="{Binding CanCopyText}"
                         Command="{Binding RunCommand}" CommandParameter="{x:Static o:OverlayAction.CopyText}">

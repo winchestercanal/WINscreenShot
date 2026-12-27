@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using WINsnap.Core.Annotations;
+using WINsnap.Core.Detection;
 
 namespace WINsnap.Core.Settings;
 
@@ -17,6 +18,14 @@ public sealed record AppSettings
     public ImageFormat Format { get; init; } = ImageFormat.Png;
     /// <summary>Últimas escolhas de cada ferramenta.</summary>
     public Dictionary<ToolKind, ToolStyle> ToolStyles { get; init; } = [];
+    /// <summary>Como os dados sensíveis são ocultados. A tarja é a opção que não pode ser revertida.</summary>
+    public ToolKind SensitiveEffect { get; init; } = ToolKind.Bar;
+    /// <summary>Categorias que não são ocultadas automaticamente.</summary>
+    public HashSet<SensitiveKind> SensitiveOff { get; init; } = [];
+    /// <summary>Termos sempre ocultados.</summary>
+    public List<string> SensitiveTerms { get; init; } = [];
+    /// <summary>Expressões regulares do usuário.</summary>
+    public List<string> SensitivePatterns { get; init; } = [];
 
     [JsonIgnore]
     public string EffectiveSaveFolder => string.IsNullOrWhiteSpace(SaveFolder)
@@ -26,6 +35,9 @@ public sealed record AppSettings
     [JsonIgnore]
     public HotkeyGesture EffectiveCaptureHotkey =>
         HotkeyGesture.TryParse(CaptureHotkey, out var g) ? g : HotkeyGesture.DefaultCapture;
+
+    [JsonIgnore]
+    public ToolKind EffectiveSensitiveEffect => SensitiveEffect.IsRedaction() ? SensitiveEffect : ToolKind.Bar;
 
     [JsonIgnore]
     public HotkeyGesture EffectiveTextHotkey =>

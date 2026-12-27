@@ -4,13 +4,18 @@ using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WINsnap.App.Resources;
+using WINsnap.App.Sensitive;
 using WINsnap.Core.Annotations;
+using WINsnap.Core.Detection;
 using WINsnap.Core.Overlay;
 using WINsnap.Imaging;
 
 namespace WINsnap.App.Overlay.Toolbar;
 
 public sealed record Swatch(int Color, Brush Brush, bool IsActive);
+
+/// <summary>Uma categoria no painel de revisão, com a quantidade encontrada.</summary>
+public sealed record CategoryChip(SensitiveKind Kind, string Text, bool IsOn);
 
 /// <summary>Reflete a sessão na barra e traduz os cliques em ações.</summary>
 public sealed partial class ToolbarViewModel : ObservableObject
@@ -32,6 +37,10 @@ public sealed partial class ToolbarViewModel : ObservableObject
     [ObservableProperty] private bool _hasOptions;
     [ObservableProperty] private bool _supportsFill;
     [ObservableProperty] private bool _showStyles = true;
+    [ObservableProperty] private bool _showText;
+    [ObservableProperty] private bool _showReview;
+    [ObservableProperty] private string _reviewStatus = "";
+    [ObservableProperty] private IReadOnlyList<CategoryChip> _categories = [];
     [ObservableProperty] private bool _canCopyText;
     [ObservableProperty] private string _textStatus = "";
     [ObservableProperty] private string _copyTextLabel = "";
@@ -85,8 +94,12 @@ public sealed partial class ToolbarViewModel : ObservableObject
     public void Refresh()
     {
         var a = _session.Annotations;
-        foreach (var t in Tools) t.IsActive = t.ReadsText == _session.TextMode && t.Kind == a.Tool;
-        ShowStyles = !_session.TextMode;
+        var mode = _session.TextMode ? ToolMode.Text : _session.ReviewMode ? ToolMode.Review : ToolMode.Draw;
+        foreach (var t in Tools) t.IsActive = t.Mode == mode && t.Kind == a.Tool;
+        ShowStyles = mode == ToolMode.Draw;
+        ShowText = mode == ToolMode.Text;
+        ShowReview = mode == ToolMode.Review;
+        if (ShowReview) RefreshReview();
         var text = _session.Text;
         TextStatus = text switch { null => Texts.TextReading, { WordCount: 0 } => Texts.TextNone, _ => string.Format(Texts.TextWords, text.WordCount) };
         CanCopyText = text is { WordCount: > 0 };
@@ -133,10 +146,28 @@ public sealed partial class ToolbarViewModel : ObservableObject
     [RelayCommand]
     private void SelectTool(ToolItem tool)
     {
-        if (tool.ReadsText) { _session.ToggleTextMode(); return; }
-        _session.LeaveTextMode();
+        if (tool.Mode == ToolMode.Text) { _session.ToggleTextMode(); return; }
+        if (tool.Mode == ToolMode.Review) { _session.ToggleReviewMode(); return; }
+        _session.LeaveModes();
         _session.Edit(a => a.SelectTool(tool.IsActive ? null : tool.Kind));
     }
+
+    /// <summary>Estilos possíveis para os dados sensíveis, com os mesmos ícones das ferramentas.</summary>
+    public IReadOnlyList<ToolItem> Effects { get; } = [.. ToolItem.CreateAll().Where(t => t.Kind is { } k && k.IsRedaction())];
+
+    private void RefreshReview()
+    {
+        foreach (var e in Effects) e.IsActive = e.Kind == _session.Review.Effect;
+        CategoryChip[] chips = [.. _session.Review.Categories.Select(c => new CategoryChip(c.Kind, $"{SensitiveNames.Of(c.Kind)}  {c.Count}", c.IsHidden))];
+        if (!chips.SequenceEqual(Categories)) Categories = chips;
+        ReviewStatus = _session.IsScanning ? (chips.Length == 0 ? Texts.ScanRunning : Texts.ScanChecking) : chips.Length == 0 ? Texts.ScanNothing : Texts.ScanHint;
+    }
+
+    [RelayCommand]
+    private void ToggleCategory(CategoryChip chip) => _session.Edit(_ => _session.Review.Toggle(chip.Kind));
+
+    [RelayCommand]
+    private void PickEffect(ToolItem effect) => _session.Edit(_ => _session.Review.SetEffect(effect.Kind!.Value));
 
     [RelayCommand]
     private void PickColor(Swatch swatch) => Restyle(s => s with { Color = swatch.Color });

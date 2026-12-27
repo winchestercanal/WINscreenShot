@@ -208,6 +208,13 @@ public sealed class AnnotationEditor
         return false;
     }
 
+    /// <summary>Muda vários objetos de uma vez, sem depender da ferramenta ativa.</summary>
+    public void Apply(Func<ImmutableList<Annotation>, ImmutableList<Annotation>> change, string? merge = null)
+    {
+        _document.Apply(change, merge);
+        if (_operation != Operation.Draw && _document.Find(SelectedId) is null) SelectedId = null;
+    }
+
     public void DeleteSelected()
     {
         if (IsDragging || SelectedId is not { } id) return;

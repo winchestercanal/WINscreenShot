@@ -21,8 +21,11 @@ public sealed record OcrResult(IReadOnlyList<OcrLine> Lines)
 
     public OcrResult Transform(double scale, double dx, double dy) => new([.. Lines.Select(l => new OcrLine([.. l.Words.Select(w => w with
     {
-        Bounds = new(w.Bounds.Left * scale + dx, w.Bounds.Top * scale + dy, w.Bounds.Right * scale + dx, w.Bounds.Bottom * scale + dy),
+        Bounds = Transform(w.Bounds, scale, dx, dy),
     })]))]);
+
+    public static RectD Transform(RectD r, double scale, double dx, double dy) =>
+        new(r.Left * scale + dx, r.Top * scale + dy, r.Right * scale + dx, r.Bottom * scale + dy);
 }
 
 /// <summary>Reconhecimento de texto local. Permite trocar o motor sem mexer no resto do app.</summary>

@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <!-- Os modelos vêm nos alvos de build do pacote; sem isto eles não chegam à pasta do app. -->
+    <PackageReference Include="RapidOcrNet" Version="4.2.0" PrivateAssets="contentfiles;analyzers" />
     <ProjectReference Include="..\WINsnap.Core\WINsnap.Core.csproj" />
     <ProjectReference Include="..\WINsnap.Imaging\WINsnap.Imaging.csproj" />
   </ItemGroup>

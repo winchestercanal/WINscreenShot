@@ -94,4 +94,30 @@
   <data name="OcrInstallFailed" xml:space="preserve"><value>A instalação não foi iniciada.</value></data>
   <data name="LanguagePortuguese" xml:space="preserve"><value>Português (Brasil)</value></data>
   <data name="LanguageEnglish" xml:space="preserve"><value>Inglês (Estados Unidos)</value></data>
+  <data name="ToolSensitive" xml:space="preserve"><value>Ocultar dados sensíveis</value></data>
+  <data name="NoteSensitive" xml:space="preserve"><value>Encontra e oculta e-mails, documentos, senhas e outros dados.</value></data>
+  <data name="MenuSensitive" xml:space="preserve"><value>Dados sensíveis…</value></data>
+  <data name="SensitiveTitle" xml:space="preserve"><value>Dados sensíveis</value></data>
+  <data name="SensitiveCategories" xml:space="preserve"><value>Ocultar automaticamente</value></data>
+  <data name="SensitiveTerms" xml:space="preserve"><value>Termos sempre ocultos, um por linha</value></data>
+  <data name="SensitivePatterns" xml:space="preserve"><value>Expressões regulares, uma por linha</value></data>
+  <data name="PatternInvalid" xml:space="preserve"><value>Esta expressão não é válida: {0}</value></data>
+  <data name="ScanRunning" xml:space="preserve"><value>Procurando dados sensíveis…</value></data>
+  <data name="ScanChecking" xml:space="preserve"><value>Conferindo o restante…</value></data>
+  <data name="ScanNothing" xml:space="preserve"><value>Nenhum dado encontrado. Clique em uma palavra ou arraste para ocultar.</value></data>
+  <data name="ScanHint" xml:space="preserve"><value>Clique em uma palavra ou arraste para ocultar mais. Confira antes de compartilhar.</value></data>
+  <data name="ScanFailed" xml:space="preserve"><value>A busca ficou incompleta. Confira a imagem antes de compartilhar.</value></data>
+  <data name="KindEmail" xml:space="preserve"><value>E-mail</value></data>
+  <data name="KindPhone" xml:space="preserve"><value>Telefone</value></data>
+  <data name="KindDocument" xml:space="preserve"><value>CPF e CNPJ</value></data>
+  <data name="KindPostalCode" xml:space="preserve"><value>CEP</value></data>
+  <data name="KindCard" xml:space="preserve"><value>Cartão</value></data>
+  <data name="KindPixKey" xml:space="preserve"><value>Chave Pix</value></data>
+  <data name="KindIpAddress" xml:space="preserve"><value>Endereço IP</value></data>
+  <data name="KindMacAddress" xml:space="preserve"><value>Endereço MAC</value></data>
+  <data name="KindProductKey" xml:space="preserve"><value>Chave de produto</value></data>
+  <data name="KindSecret" xml:space="preserve"><value>Senhas e chaves</value></data>
+  <data name="KindUserName" xml:space="preserve"><value>Nome de usuário</value></data>
+  <data name="KindCustom" xml:space="preserve"><value>Seus termos</value></data>
+  <data name="KindManual" xml:space="preserve"><value>Adicionados</value></data>
 </root>

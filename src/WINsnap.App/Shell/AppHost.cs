@@ -6,6 +6,7 @@ using WINsnap.App.Hotkey;
 using WINsnap.App.OcrLanguages;
 using WINsnap.App.Overlay;
 using WINsnap.App.Resources;
+using WINsnap.App.Sensitive;
 using WINsnap.App.Services;
 using WINsnap.Capture;
 using WINsnap.Core;
@@ -28,6 +29,7 @@ public sealed class AppHost : IDisposable
     private readonly GlobalHotkey _hotkey, _textHotkey;
     private readonly WindowsOcrEngine _ocr = new();
     private OcrLanguagesWindow? _languagesWindow;
+    private SensitiveSettingsWindow? _sensitiveWindow;
     private readonly ScreenCapturer _capturer = new();
     private readonly CaptureController _controller;
     private HotkeyWindow? _hotkeyWindow;
@@ -40,7 +42,7 @@ public sealed class AppHost : IDisposable
         _hotkey = new GlobalHotkey(_messages, CaptureHotkeyId);
         _textHotkey = new GlobalHotkey(_messages, TextHotkeyId);
         var exporter = new CaptureExporter(new ClipboardService(_messages.Handle), () => _settings.Current);
-        _controller = new CaptureController(_capturer, new OverlayPresenter(), exporter, _settings, _ocr);
+        _controller = new CaptureController(_capturer, new OverlayPresenter(), exporter, _settings, _ocr, new SensitiveScanner(_ocr, new PaddleOcrEngine(), () => _settings.Current));
         _controller.OcrMissing += () => _tray.ShowMessage(Texts.OcrMissing, true, ShowLanguages);
         _controller.Saved += path => _tray.ShowMessage(string.Format(Texts.SavedTo, path), false, () => ShowInExplorer(path));
         _controller.Failed += message => _tray.ShowMessage(message, true);
@@ -90,6 +92,7 @@ public sealed class AppHost : IDisposable
                 new Separator(),
                 Item(Texts.MenuChangeHotkey, ChangeHotkey),
                 Item(Texts.MenuChangeTextHotkey, ChangeTextHotkey),
+                Item(Texts.MenuSensitive, ShowSensitiveSettings),
                 Item(Texts.MenuOcrLanguages, ShowLanguages),
                 Item(Texts.MenuOpenFolder, OpenFolder),
                 autoStart,
@@ -132,6 +135,16 @@ public sealed class AppHost : IDisposable
         };
         _hotkeyWindow.Show();
         _hotkeyWindow.Activate();
+    }
+
+    private void ShowSensitiveSettings()
+    {
+        if (_sensitiveWindow is not null) { _sensitiveWindow.Activate(); return; }
+        _sensitiveWindow = new SensitiveSettingsWindow(new SensitiveSettingsViewModel(_settings.Current,
+            change => TryRun(() => _settings.Save(change(_settings.Current)), Texts.SettingsSaveFailed)));
+        _sensitiveWindow.Closed += (_, _) => _sensitiveWindow = null;
+        _sensitiveWindow.Show();
+        _sensitiveWindow.Activate();
     }
 
     private void ShowLanguages()

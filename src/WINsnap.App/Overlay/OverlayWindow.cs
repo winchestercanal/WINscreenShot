@@ -188,6 +188,7 @@ public sealed class OverlayWindow : Window
         Cursor = _session.CursorShape switch
         {
             CursorShape.Text => Cursors.IBeam,
+            CursorShape.Hand => Cursors.Hand,
             CursorShape.Move => Cursors.SizeAll,
             CursorShape.Horizontal => Cursors.SizeWE,
             CursorShape.Vertical => Cursors.SizeNS,
@@ -204,7 +205,7 @@ public sealed class OverlayWindow : Window
         if (!visible) return;
         var selection = session.Selection!.Value.Intersect(Monitor!.Bounds);
         _toolbar.Place(view.ToDip(selection.IsEmpty ? session.Selection.Value : selection),
-            Monitor.Bounds.Width / _scale, Monitor.Bounds.Height / _scale, session.TextMode || session.Annotations.StyleKind is not null);
+            Monitor.Bounds.Width / _scale, Monitor.Bounds.Height / _scale, session.TextMode || session.ReviewMode || session.Annotations.StyleKind is not null);
     }
 
     private void ApplyZoom(MonitorInfo view)

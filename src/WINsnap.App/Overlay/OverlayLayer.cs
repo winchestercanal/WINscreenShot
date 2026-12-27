@@ -25,6 +25,8 @@ public sealed class OverlayLayer : FrameworkElement
     private static readonly Brush TipBrush = Frozen(Color.FromRgb(190, 190, 190));
     private static readonly Brush TextHint = Frozen(Color.FromArgb(38, 0, 120, 215));
     private static readonly Pen PanelBorder = FrozenPen(Color.FromArgb(90, 255, 255, 255), 1);
+    private static readonly Pen RemoveBorder = FrozenPen(Colors.White, 1);
+    private static readonly Pen RemoveMark = FrozenPen(Colors.White, 1.4);
     private static readonly Pen LensMark = FrozenPen(Colors.White, 1);
     private static readonly Pen LensMarkShadow = FrozenPen(Colors.Black, 3);
     private static readonly Typeface TextFace = new(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
@@ -40,7 +42,7 @@ public sealed class OverlayLayer : FrameworkElement
     /// <summary>Só o que afeta este monitor; evita redesenhar os outros a cada movimento do mouse.</summary>
     private readonly record struct ViewState(PixelRect? Highlight, PixelRect? Selection, PixelPoint? Cursor, string? Size, bool Editing, string? Error,
         ImmutableList<Annotation>? Annotations, Annotation? Selected,
-        MonitorInfo View, TextSelection? Text, (int, int)? TextSpan);
+        MonitorInfo View, TextSelection? Text, (int, int)? TextSpan, bool Review, RectD? Draft);
 
     public OverlayLayer()
     {
@@ -82,8 +84,8 @@ public sealed class OverlayLayer : FrameworkElement
         return new(Local(s.Hover), selection,
             s.ShowMagnifier && MonitorLayout.At(s.Monitors, s.Cursor) == _monitor ? s.Cursor : null,
             selection is { } r && MonitorLayout.At(s.Monitors, new(r.X, r.Y)) == _monitor ? $"{r.Width} × {r.Height}" + (s.View.IsZoomed && s.View.Monitor == _monitor ? $"  ·  {s.View.Zoom * 100:0}%" : "") : null,
-            s.IsEditing, s.Error, selection is null ? null : s.Annotations.Visible, s.Annotations.Text is null && !s.TextMode ? s.Annotations.Selected : null,
-            s.View.For(_monitor!, _scale), s.Text, s.Text?.Span);
+            s.IsEditing, s.Error, selection is null ? null : s.Annotations.Visible, s.Annotations.Text is null && !s.TextMode && !s.ReviewMode ? s.Annotations.Selected : null,
+            s.View.For(_monitor!, _scale), s.Text, s.Text?.Span, s.ReviewMode, s.Review.Draft);
     }
 
     protected override void OnRender(DrawingContext dc)
@@ -101,6 +103,7 @@ public sealed class OverlayLayer : FrameworkElement
             var r = view.ToDip(sel);
             DrawAnnotations(dc, r, view);
             if (_drawn.Text is { } text) DrawText(dc, text, view);
+            if (_drawn.Review) DrawReview(dc, view, accent);
             DrawFrame(dc, r, accent, 1, inside: false);
             if (!_drawn.Editing) DrawHandles(dc, r, accent);
             if (_drawn.Selected is { } selected && !_drawn.Editing) DrawObjectHandles(dc, selected, accent, view);
@@ -159,6 +162,23 @@ public sealed class OverlayLayer : FrameworkElement
         foreach (var line in text.Result.Lines) dc.DrawRoundedRectangle(TextHint, null, Local(line.Bounds.Inflate(2), view), 2, 2);
         var highlight = new SolidColorBrush(SystemColors.HighlightColor) { Opacity = 0.4 };
         foreach (var area in text.SelectedAreas) dc.DrawRectangle(highlight, null, Local(area.Inflate(2), view));
+    }
+
+    /// <summary>Contorno e botão de remover em cada dado ocultado.</summary>
+    private void DrawReview(DrawingContext dc, MonitorInfo view, Brush accent)
+    {
+        var border = new Pen(accent, 1);
+        var hidden = _drawn.Annotations!.Where(a => a.Source is not null).ToList();
+        foreach (var a in hidden) dc.DrawRectangle(null, border, Local(a.Bounds, view));
+        if (_drawn.Draft is { } draft) dc.DrawRectangle(TextHint, border, Local(draft, view));
+        const double size = 2.8;
+        foreach (var a in hidden)
+        {
+            var c = Local(new PointD(a.Bounds.Right, a.Bounds.Top), view);
+            dc.DrawEllipse(ErrorPanel, RemoveBorder, c, OverlaySession.RemoveRadiusDip - 1, OverlaySession.RemoveRadiusDip - 1);
+            dc.DrawLine(RemoveMark, new(c.X - size, c.Y - size), new(c.X + size, c.Y + size));
+            dc.DrawLine(RemoveMark, new(c.X - size, c.Y + size), new(c.X + size, c.Y - size));
+        }
     }
 
     private static Point Local(PointD p, MonitorInfo view) => new((p.X - view.Bounds.X) / view.Scale, (p.Y - view.Bounds.Y) / view.Scale);

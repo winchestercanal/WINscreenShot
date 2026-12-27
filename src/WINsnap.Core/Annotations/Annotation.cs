@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using WINsnap.Core.Detection;
 
 namespace WINsnap.Core.Annotations;
 
@@ -6,6 +7,9 @@ namespace WINsnap.Core.Annotations;
 /// <param name="Scale">Escala do monitor onde foi criado; mantém o tamanho aparente igual em qualquer DPI.</param>
 public abstract record Annotation(Guid Id, ToolKind Kind, ToolStyle Style, double Scale)
 {
+    /// <summary>Categoria do dado que esta área oculta, quando ela veio da detecção.</summary>
+    public SensitiveKind? Source { get; init; }
+
     /// <summary>Tamanho em pixels físicos.</summary>
     public double PixelSize => Style.Size * Scale;
 
