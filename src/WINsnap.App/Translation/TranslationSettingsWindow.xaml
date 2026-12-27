@@ -1,0 +1,43 @@
+<Window x:Class="WINsnap.App.Translation.TranslationSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="clr-namespace:WINsnap.App.Resources"
+        Title="{x:Static r:Texts.TranslationTitle}" Width="500" SizeToContent="Height"
+        ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
+    <Window.Resources><BooleanToVisibilityConverter x:Key="Visible" /></Window.Resources>
+    <StackPanel Margin="24,16,24,24">
+        <TextBlock Text="{x:Static r:Texts.TranslationTarget}" FontWeight="SemiBold" Margin="0,0,0,6" />
+        <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Target}" DisplayMemberPath="Name" HorizontalAlignment="Stretch"
+                  AutomationProperties.Name="{x:Static r:Texts.TranslationTarget}" />
+
+        <TextBlock Text="{x:Static r:Texts.TranslationProviderLabel}" FontWeight="SemiBold" Margin="0,16,0,2" />
+        <RadioButton GroupName="Provider" Content="{x:Static r:Texts.ProviderDeepL}" IsChecked="{Binding UseDeepL}" />
+        <RadioButton GroupName="Provider" Content="{x:Static r:Texts.ProviderOllama}" IsChecked="{Binding UseOllama}" />
+
+        <StackPanel Margin="0,12,0,0" Visibility="{Binding UseDeepL, Converter={StaticResource Visible}}">
+            <TextBlock Text="{x:Static r:Texts.DeepLKeyLabel}" FontWeight="SemiBold" Margin="0,0,0,6" />
+            <PasswordBox x:Name="KeyBox" PasswordChanged="OnKeyChanged" AutomationProperties.Name="{x:Static r:Texts.DeepLKeyLabel}" />
+            <TextBlock Text="{Binding KeyNote}" TextWrapping="Wrap" Opacity="0.75" Margin="0,6,0,0" />
+            <CheckBox Content="{x:Static r:Texts.DeepLKeyRemove}" IsChecked="{Binding RemoveKey}" Visibility="{Binding HasSavedKey, Converter={StaticResource Visible}}" />
+        </StackPanel>
+
+        <StackPanel Margin="0,12,0,0" Visibility="{Binding UseOllama, Converter={StaticResource Visible}}">
+            <TextBlock Text="{x:Static r:Texts.OllamaServerLabel}" FontWeight="SemiBold" Margin="0,0,0,6" />
+            <TextBox Text="{Binding Server, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{x:Static r:Texts.OllamaServerLabel}" />
+            <TextBlock Text="{x:Static r:Texts.OllamaModelLabel}" FontWeight="SemiBold" Margin="0,12,0,6" />
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="{x:Static r:Texts.OllamaList}" Command="{Binding ListModelsCommand}" />
+                <ComboBox IsEditable="True" ItemsSource="{Binding Models}" Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Stretch"
+                          AutomationProperties.Name="{x:Static r:Texts.OllamaModelLabel}" />
+            </DockPanel>
+            <TextBlock Text="{x:Static r:Texts.OllamaNote}" TextWrapping="Wrap" Opacity="0.75" Margin="0,6,0,0" />
+        </StackPanel>
+
+        <TextBlock Margin="0,14,0,0" MinHeight="36" Text="{Binding Message}" TextWrapping="Wrap" />
+        <DockPanel Margin="0,8,0,0" LastChildFill="False">
+            <Button Content="{x:Static r:Texts.TestTranslation}" Command="{Binding TestCommand}" />
+            <Button DockPanel.Dock="Right" MinWidth="96" Margin="8,0,0,0" Content="{x:Static r:Texts.Cancel}" Click="OnCancel" IsCancel="True" />
+            <Button DockPanel.Dock="Right" MinWidth="96" Content="{x:Static r:Texts.Save}" Command="{Binding SaveCommand}" />
+        </DockPanel>
+    </StackPanel>
+</Window>

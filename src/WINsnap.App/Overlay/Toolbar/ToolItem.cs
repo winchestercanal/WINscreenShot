@@ -6,8 +6,8 @@ using WINsnap.Core.Annotations;
 
 namespace WINsnap.App.Overlay.Toolbar;
 
-/// <summary>O que o botão faz: desenhar, ler texto ou ocultar dados sensíveis.</summary>
-public enum ToolMode { Draw, Text, Review }
+/// <summary>O que o botão faz: desenhar, ler texto, ocultar dados sensíveis ou traduzir.</summary>
+public enum ToolMode { Draw, Text, Review, Translate }
 
 /// <summary>Um botão de ferramenta. Kind nulo é o modo de seleção.</summary>
 public sealed partial class ToolItem(ToolKind? kind, string name, Key key, string icon, string? note = null, ToolMode mode = ToolMode.Draw) : ObservableObject
@@ -39,5 +39,6 @@ public sealed partial class ToolItem(ToolKind? kind, string name, Key key, strin
         new(ToolKind.Eraser, Texts.ToolEraser, Key.X, "M6,13.5 L2.5,10 L9.5,3 L13.5,7 L7,13.5 H13.5 M5.8,6.7 L9.8,10.7", Texts.NoteEraser),
         new(null, Texts.ToolSensitive, Key.H, "M8,1.8 L13.5,3.8 V8 C13.5,11.2 11.2,13.3 8,14.3 C4.8,13.3 2.5,11.2 2.5,8 V3.8 Z M5.5,8 L7.4,9.9 L10.7,6.3", Texts.NoteSensitive, ToolMode.Review),
         new(null, Texts.ToolReadText, Key.O, "M2,5 V2 H5 M11,2 H14 V5 M14,11 V14 H11 M5,14 H2 V11 M5,6 H11 M5,8.2 H11 M5,10.4 H9", Texts.NoteReadText, ToolMode.Text),
+        new(null, Texts.ToolTranslate, Key.G, "M1.5,3.5 H9 M5.2,2 V3.5 M7.6,3.5 C7,6.5 4.6,8.8 2,10 M3.2,5.6 C4.2,7.6 5.8,9 7.4,9.8 M7.6,14 L11,6 L14.4,14 M8.8,11.4 H13.2", Texts.NoteTranslate, ToolMode.Translate),
     ];
 }

@@ -14,5 +14,6 @@
     <ProjectReference Include="..\WINsnap.Capture\WINsnap.Capture.csproj" />
     <ProjectReference Include="..\WINsnap.Imaging\WINsnap.Imaging.csproj" />
     <ProjectReference Include="..\WINsnap.Ocr\WINsnap.Ocr.csproj" />
+    <ProjectReference Include="..\WINsnap.Translation\WINsnap.Translation.csproj" />
   </ItemGroup>
 </Project>

@@ -3,6 +3,7 @@ using WINsnap.Core.Detection;
 using WINsnap.Core.Geometry;
 using WINsnap.Core.Imaging;
 using WINsnap.Core.Ocr;
+using WINsnap.Core.Translation;
 
 namespace WINsnap.Core.Overlay;
 
@@ -20,7 +21,7 @@ public sealed class OverlaySession
     private readonly SelectionEditor _editor;
     private PixelPoint? _pressed;
     private PointD? _areaStart;
-    private PixelRect? _scanned;
+    private PixelRect? _scanned, _translated;
     private bool _pickWindow, _dragging, _dragView, _selectingText;
 
     /// <param name="windows">Janelas visíveis, da frente para trás.</param>
@@ -46,6 +47,10 @@ public sealed class OverlaySession
     public event Action? ScanNeeded;
     /// <summary>Área definida em uma captura direta de texto.</summary>
     public event Action? TextAreaChosen;
+    /// <summary>A área, ou o trecho selecionado, precisa ser traduzida.</summary>
+    public event Action? TranslationNeeded;
+    /// <summary>O painel fechou: uma tradução em andamento não interessa mais.</summary>
+    public event Action? TranslationClosed;
 
     public FrozenScreen Screen { get; }
     public IReadOnlyList<MonitorInfo> Monitors { get; }
@@ -53,6 +58,11 @@ public sealed class OverlaySession
     public Viewport View { get; } = new();
     /// <summary>Captura aberta pelo atalho de texto: definir a área já copia o texto.</summary>
     public bool IsTextCapture { get; init; }
+    /// <summary>Captura aberta pelo atalho de tradução: definir a área já traduz.</summary>
+    public bool IsTranslateCapture { get; init; }
+    /// <summary>Painel da tradução aberto. Não é um modo: as ferramentas continuam funcionando.</summary>
+    public bool TranslationOpen { get; private set; }
+    public TranslationState Translation { get; private set; } = TranslationState.Reading;
     public bool TextMode { get; private set; }
     public SensitiveReview Review { get; }
     /// <summary>Revisão dos dados sensíveis: remover, acrescentar e escolher categorias.</summary>
@@ -129,7 +139,7 @@ public sealed class OverlaySession
         ReleaseReview();
         bool click = _pressed is not null && Selection is null;
         _pressed = null;
-        if (click && !_pickWindow && !IsTextCapture && Screen.ColorAt(p) is { } color)
+        if (click && !_pickWindow && !IsTextCapture && !IsTranslateCapture && Screen.ColorAt(p) is { } color)
         {
             ColorPicked?.Invoke(color);
             return;
@@ -147,6 +157,7 @@ public sealed class OverlaySession
         if (areaChanged) AreaChanged();
         Notify();
         if (areaChanged && IsTextCapture && Selection is not null) TextAreaChosen?.Invoke();
+        if (areaChanged && IsTranslateCapture && Selection is not null && _translated is null) RequestTranslation();
     }
 
     /// <summary>Cancela um arrasto em andamento. Retorna false se não havia nenhum.</summary>
@@ -171,6 +182,11 @@ public sealed class OverlaySession
         else if (TextMode || ReviewMode) LeaveModes();
         else if (!Annotations.Escape())
         {
+            if (TranslationOpen)
+            {
+                CloseTranslation();
+                return true;
+            }
             if (!View.IsZoomed) return false;
             View.Reset();
         }
@@ -181,10 +197,10 @@ public sealed class OverlaySession
     /// <summary>Aplica uma ação às anotações e atualiza a tela.</summary>
     public void Edit(Action<AnnotationEditor> action)
     {
-        var before = Annotations.Visible;
+        var before = Hiding();
         action(Annotations);
         if (Annotations.Tool is not null) LeaveModes();
-        else if (before != Annotations.Visible) RefreshText(); // o que está oculto não pode ser lido
+        else if (!before.SequenceEqual(Hiding())) RefreshText(); // o que está oculto não pode ser lido
         Notify();
     }
 
@@ -216,6 +232,52 @@ public sealed class OverlaySession
         }
         Notify();
     }
+
+    /// <summary>Traduz a área ou, no modo Texto, o trecho selecionado. Sem nada novo para traduzir, abre ou fecha o painel.</summary>
+    public void ToggleTranslation()
+    {
+        if (Selection is null) return;
+        if (Text is { HasSelection: true } || !TranslationOpen && _translated != Selection) RequestTranslation();
+        else if (TranslationOpen) CloseTranslation();
+        else
+        {
+            TranslationOpen = true;
+            Notify();
+        }
+    }
+
+    public void RequestTranslation()
+    {
+        if (Selection is null) return;
+        _translated = Selection;
+        TranslationOpen = true;
+        Translation = TranslationState.Reading;
+        Notify();
+        TranslationNeeded?.Invoke();
+    }
+
+    public void SetTranslation(TranslationState state)
+    {
+        Translation = state;
+        Notify();
+    }
+
+    /// <summary>Fecha o painel; a tradução já desenhada continua na imagem.</summary>
+    public void CloseTranslation()
+    {
+        TranslationOpen = false;
+        if (Translation.Phase != TranslationPhase.Done) _translated = null; // abrir de novo tenta de novo
+        TranslationClosed?.Invoke();
+        Notify();
+    }
+
+    /// <summary>Põe as traduções embaixo de tudo: setas e tarjas do usuário continuam visíveis.</summary>
+    public void PutTranslations(IReadOnlyList<TranslationAnnotation> items, bool replaceAll) => Edit(e => e.Apply(all =>
+        all.RemoveAll(a => a is TranslationAnnotation old && (replaceAll || items.Any(i => Overlap(i.CoverBounds, old.CoverBounds)))).InsertRange(0, items)));
+
+    private static bool Overlap(RectD a, RectD b) => a.Left < b.Right && b.Left < a.Right && a.Top < b.Bottom && b.Top < a.Bottom;
+
+    private List<Annotation> Hiding() => [.. Annotations.Visible.Where(a => a.Kind.IsRedaction())];
 
     public void EndScan()
     {

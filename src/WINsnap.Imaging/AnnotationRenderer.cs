@@ -30,10 +30,11 @@ public static class AnnotationRenderer
         {
             switch (a)
             {
-                case { } r when r.Kind.IsRedaction():
-                    if (patches.TryGetValue(r.Id, out var patch))
-                        dc.DrawImage(patch.Image, new Rect(patch.Area.X, patch.Area.Y, patch.Area.Width, patch.Area.Height));
+                case TranslationAnnotation translation:
+                    DrawPatch(dc, translation.Id, patches);
+                    TranslationLayout.Draw(dc, translation);
                     break;
+                case { } r when r.Kind.IsRedaction(): DrawPatch(dc, r.Id, patches); break;
                 case LineAnnotation { Kind: ToolKind.Arrow } arrow: DrawArrow(dc, arrow); break;
                 case LineAnnotation line: dc.DrawLine(PenFor(line), ToPoint(line.Start), ToPoint(line.End)); break;
                 case BoxAnnotation box: DrawBox(dc, box); break;
@@ -42,6 +43,12 @@ public static class AnnotationRenderer
                 case StepAnnotation s: DrawStep(dc, s, ++step); break;
             }
         }
+    }
+
+    private static void DrawPatch(DrawingContext dc, Guid id, IReadOnlyDictionary<Guid, RedactionPatch> patches)
+    {
+        if (patches.TryGetValue(id, out var patch))
+            dc.DrawImage(patch.Image, new Rect(patch.Area.X, patch.Area.Y, patch.Area.Width, patch.Area.Height));
     }
 
     /// <summary>Achata as anotações sobre o recorte. Precisa rodar na thread da interface.</summary>

@@ -10,6 +10,7 @@ public readonly record struct HotkeyGesture(HotkeyModifiers Modifiers, int Virtu
 
     public static readonly HotkeyGesture DefaultCapture = new(HotkeyModifiers.Ctrl | HotkeyModifiers.Shift, 'S');
     public static readonly HotkeyGesture DefaultText = new(HotkeyModifiers.Ctrl | HotkeyModifiers.Alt, 'T');
+    public static readonly HotkeyGesture DefaultTranslate = new(HotkeyModifiers.Ctrl | HotkeyModifiers.Alt, 'G');
 
     public bool IsPrintScreen => VirtualKey == PrintScreenKey;
 

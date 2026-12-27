@@ -1,27 +1,32 @@
 using System.Diagnostics;
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using WINsnap.App.Overlay.Toolbar;
+using WINsnap.App.Translation;
 using WINsnap.Core.Diagnostics;
 using WINsnap.Core.Geometry;
 using WINsnap.Core.Overlay;
+using WINsnap.Core.Settings;
 using WINsnap.Imaging;
 using WINsnap.Imaging.Redaction;
 
 namespace WINsnap.App.Overlay;
 
 /// <summary>Mantém uma janela por monitor, reutilizada entre capturas.</summary>
-public sealed class OverlayPresenter
+public sealed class OverlayPresenter(SettingsStore settings)
 {
     private readonly List<OverlayWindow> _windows = [];
     private int _active;
     private ToolbarViewModel? _toolbar;
+    private TranslationPanelViewModel? _translation;
     private OverlaySession? _session;
 
     public event Action<Key, ModifierKeys>? KeyPressed;
     public event Action<OverlayAction>? ActionRequested;
+    public event Action<TranslationAction>? TranslationRequested;
 
     /// <returns>false se a tecla não aciona nenhuma ferramenta.</returns>
     public bool SelectToolByKey(Key key) => _toolbar?.SelectByKey(key) == true;
@@ -53,11 +58,13 @@ public sealed class OverlayPresenter
             _session = session;
             var toolbar = _toolbar = new ToolbarViewModel(session, a => ActionRequested?.Invoke(a));
             session.Changed += toolbar.Refresh;
+            var translation = _translation = new TranslationPanelViewModel(session, settings, a => TranslationRequested?.Invoke(a));
+            session.Changed += translation.Refresh;
         }
         var frames = session.Screen.Frames;
         var images = await Task.WhenAll(frames.Select(f => Task.Run(() => ImageExporter.ToBitmapSource(f.Pixels))));
         long start = Stopwatch.GetTimestamp();
-        for (int i = 0; i < _active; i++) _windows[i].Attach(session, redactions, _toolbar!, frames[i], images[i]);
+        for (int i = 0; i < _active; i++) _windows[i].Attach(session, redactions, _toolbar!, _translation!, frames[i], images[i]);
         double attached = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         await FramePresentedAsync();
         Log.Info($"Janelas preparadas em {attached:0} ms, desenhadas em {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
@@ -79,8 +86,18 @@ public sealed class OverlayPresenter
         await done.Task;
     }
 
-    public bool ShowDialog(CommonDialog dialog) =>
-        dialog.ShowDialog(_windows.Take(_active).FirstOrDefault(w => w.IsActive) ?? _windows[0]) == true;
+    public bool ShowDialog(CommonDialog dialog) => dialog.ShowDialog(Front) == true;
+
+    /// <summary>Abre uma janela do app por cima da captura, que continua como está.</summary>
+    public void ShowDialog(Window dialog)
+    {
+        dialog.Owner = Front;
+        dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        dialog.ShowDialog();
+        Front.TakeFocus();
+    }
+
+    private OverlayWindow Front => _windows.Take(_active).FirstOrDefault(w => w.IsActive) ?? _windows[0];
 
     public void Hide()
     {
@@ -95,6 +112,7 @@ public sealed class OverlayPresenter
             w.Detach();
         }
         _toolbar = null;
+        _translation = null;
         _session = null;
     }
 

@@ -221,7 +221,7 @@ public sealed class OverlayLayer : FrameworkElement
         var color = _session!.Screen.ColorAt(cursor);
         var position = Text($"{cursor.X}, {cursor.Y}");
         var hex = Text(color?.ToString() ?? "");
-        var tips = Text(_session.IsTextCapture ? Texts.LensTextTips : Texts.LensTips, 11);
+        var tips = Text(_session.IsTextCapture ? Texts.LensTextTips : _session.IsTranslateCapture ? Texts.LensTranslateTips : Texts.LensTips, 11);
         tips.SetForegroundBrush(TipBrush);
         double textHeight = position.Height + hex.Height + tips.Height + Padding * 2, w = LensSize, h = LensSize + textHeight;
         var (x, y) = view.ToDip(cursor);

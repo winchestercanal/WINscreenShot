@@ -28,7 +28,7 @@ public readonly record struct RectD(double Left, double Top, double Right, doubl
     public bool Contains(PointD p) => p.X >= Left && p.X <= Right && p.Y >= Top && p.Y <= Bottom;
 }
 
-public enum ToolKind { Arrow, Line, Rectangle, Ellipse, Pen, Highlighter, Text, Step, Blur, Mosaic, Bar, Eraser }
+public enum ToolKind { Arrow, Line, Rectangle, Ellipse, Pen, Highlighter, Text, Step, Blur, Mosaic, Bar, Eraser, Translation }
 
 public static class ToolKinds
 {
@@ -53,7 +53,7 @@ public sealed record ToolStyle(int Color, double Size, bool Fill = false, bool B
         ToolKind.Step => new(0xE81224, 32),
         ToolKind.Blur => new(0, 12),
         ToolKind.Mosaic => new(0, 14),
-        ToolKind.Bar or ToolKind.Eraser => new(0, 1),
+        ToolKind.Bar or ToolKind.Eraser or ToolKind.Translation => new(0, 1),
         _ => new(0xE81224, 4),
     };
 
@@ -64,14 +64,14 @@ public sealed record ToolStyle(int Color, double Size, bool Fill = false, bool B
         ToolKind.Step => (18, 96),
         ToolKind.Blur => (3, 40),
         ToolKind.Mosaic => (4, 60),
-        ToolKind.Bar or ToolKind.Eraser => (1, 1),
+        ToolKind.Bar or ToolKind.Eraser or ToolKind.Translation => (1, 1),
         _ => (1, 30),
     };
 
     public static bool SupportsFill(ToolKind kind) => kind is ToolKind.Rectangle or ToolKind.Ellipse or ToolKind.Text;
 
     public static bool SupportsColor(ToolKind kind) => kind == ToolKind.Bar || !kind.IsRedaction();
-    public static bool SupportsSize(ToolKind kind) => kind is not (ToolKind.Bar or ToolKind.Eraser);
+    public static bool SupportsSize(ToolKind kind) => kind is not (ToolKind.Bar or ToolKind.Eraser or ToolKind.Translation);
 
     /// <summary>Preto ou branco, o que tiver mais contraste sobre a cor.</summary>
     public int ContrastColor => ((Color >> 16 & 255) * 299 + (Color >> 8 & 255) * 587 + (Color & 255) * 114) / 1000 >= 150 ? 0 : 0xFFFFFF;

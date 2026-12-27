@@ -2,7 +2,7 @@
 
 Captura de tela para Windows 11 com edição no local. O nome do produto fica em `src/WINsnap.Core/AppInfo.cs`.
 
-**Estado:** Fase 5 de 7 (captura, barra no local, anotações, fixar na tela, copiar a cor de um pixel, desfoque, mosaico, tarja, borracha mágica, zoom, leitura de texto e ocultação automática de dados sensíveis).
+**Estado:** Fase 6 de 7 (captura, barra no local, anotações, fixar na tela, copiar a cor de um pixel, desfoque, mosaico, tarja, borracha mágica, zoom, leitura de texto, ocultação automática de dados sensíveis e tradução).
 
 ## Compilar, testar e executar
 
@@ -27,6 +27,7 @@ dotnet run --project tests/WINsnap.Tests
 | D, Q, B, X | Desfoque, mosaico, tarja sólida, borracha mágica (retângulo ou pincel) |
 | O | Modo Texto: arraste sobre as palavras, duplo clique pega uma, Ctrl+A todas, Ctrl+C copia o texto |
 | H | Encontra e oculta os dados sensíveis e abre a revisão |
+| G | Traduz a área, ou o texto selecionado no modo Texto, e abre ou fecha o painel |
 | Scroll do mouse | Amplia a área em até 1600% (botão do meio arrasta a imagem) |
 | Shift ao desenhar | Quadrado, círculo ou linha em ângulos de 45° |
 | Shift no marca-texto | Traço livre (sem Shift ele é reto) |
@@ -66,17 +67,29 @@ A imagem copiada, salva ou fixada é achatada e não guarda o original.
 - Limites do motor: às vezes ele junta palavras vizinhas e troca caracteres parecidos (`l` e `1`, `U` e `lJ`), mais em fontes de código.
 - Idiomas ausentes podem ser instalados em "Idiomas do reconhecimento de texto", no menu da bandeja. Quem baixa é o Windows Update.
 
+## Traduzir
+
+- **Ctrl+Alt+G** seleciona uma área e já traduz; com a captura aberta, **G** faz o mesmo. A tradução aparece sobre a imagem e no painel ao lado, com o original. Ctrl+Z tira a tradução da imagem.
+- O texto é traduzido por parágrafos. Na imagem, o original é apagado pela borracha mágica e a letra diminui se a tradução não couber.
+- **DeepL** (padrão): precisa de uma chave de API sua. **Ollama** (opcional): usa um modelo instalado por você, no seu PC ou em outro servidor compatível.
+- Só o texto é enviado, nunca a imagem. Antes do primeiro envio para cada destino fora deste PC, o app mostra o texto e pede permissão. Isso inclui servidores na rede e modelos de nuvem do Ollama.
+- O que estiver ocultado não é lido nem enviado. Para não enviar um dado, oculte-o antes de traduzir.
+- A chave fica em `settings.json`, criptografada com DPAPI: só a sua conta do Windows neste PC consegue ler.
+- Copiar ou salvar durante a tradução espera ela terminar. Se ela falhar, a captura continua aberta.
+- O idioma de origem depende do que o OCR do Windows consegue ler: japonês ou russo, por exemplo, exigem o idioma instalado no Windows.
+
 ## Estrutura
 
 - `WINsnap.Core`: geometria, sessão do overlay, anotações, imagem, configurações. Sem interface gráfica.
 - `WINsnap.Capture`: Windows.Graphics.Capture, GDI de reserva, HDR, monitores e janelas.
 - `WINsnap.Imaging`: desenho das anotações, efeitos de ocultação, codificação dos arquivos e da área de transferência.
 - `WINsnap.Ocr`: leitura de texto com o motor do Windows e com o PP-OCRv5.
+- `WINsnap.Translation`: DeepL, Ollama e a criptografia da chave, atrás de `ITranslator`.
 - `WINsnap.App`: bandeja, atalho, overlay, barra, janela fixada e textos (`Resources/Texts.resx`).
 
 ## Dados locais
 
-Configurações e log técnico ficam em `%APPDATA%\WINsnap`. O log guarda tempos e tipos de erro, nunca o conteúdo da tela nem o texto lido. A variável `WINSNAP_DATA` troca essa pasta. O app não acessa a rede.
+Configurações e log técnico ficam em `%APPDATA%\WINsnap`. O log guarda tempos e tipos de erro, nunca o conteúdo da tela nem o texto lido. A variável `WINSNAP_DATA` troca essa pasta. O app só acessa a rede para traduzir ou testar o tradutor, quando você pede.
 
 O ONNX Runtime oficial registra eventos de uso no Windows (ETW). O app desliga esses eventos, mas a documentação dele avisa que um evento mínimo de inicialização pode ser registrado antes disso. Pelo código do app, nenhuma imagem ou texto é enviado.
 

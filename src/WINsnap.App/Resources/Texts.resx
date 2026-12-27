@@ -16,7 +16,6 @@
   <data name="Save" xml:space="preserve"><value>Salvar</value></data>
   <data name="Cancel" xml:space="preserve"><value>Cancelar</value></data>
   <data name="MenuCapture" xml:space="preserve"><value>Capturar tela</value></data>
-  <data name="MenuChangeHotkey" xml:space="preserve"><value>Alterar atalho…</value></data>
   <data name="MenuOpenFolder" xml:space="preserve"><value>Abrir pasta de capturas</value></data>
   <data name="MenuAutoStart" xml:space="preserve"><value>Iniciar com o Windows</value></data>
   <data name="MenuExit" xml:space="preserve"><value>Sair</value></data>
@@ -70,7 +69,6 @@
   <data name="OptionBrushSize" xml:space="preserve"><value>Largura do pincel</value></data>
   <data name="NoteHighlighter" xml:space="preserve"><value>Traço reto. Segure Shift para desenhar livre.</value></data>
   <data name="MenuCaptureText" xml:space="preserve"><value>Copiar texto da tela</value></data>
-  <data name="MenuChangeTextHotkey" xml:space="preserve"><value>Alterar atalho de texto…</value></data>
   <data name="MenuOcrLanguages" xml:space="preserve"><value>Idiomas do reconhecimento de texto…</value></data>
   <data name="TextHotkeyTitle" xml:space="preserve"><value>Atalho para copiar texto</value></data>
   <data name="LensTextTips" xml:space="preserve"><value>Arraste: copiar o texto&#10;Clique: janela inteira</value></data>
@@ -121,4 +119,56 @@
   <data name="KindCustom" xml:space="preserve"><value>Seus termos</value></data>
   <data name="KindManual" xml:space="preserve"><value>Adicionados</value></data>
   <data name="KindAddress" xml:space="preserve"><value>Endereço</value></data>
+  <data name="ToolTranslate" xml:space="preserve"><value>Traduzir</value></data>
+  <data name="NoteTranslate" xml:space="preserve"><value>Traduz a área ou o texto selecionado.</value></data>
+  <data name="LensTranslateTips" xml:space="preserve"><value>Arraste: traduzir a área&#10;Clique: janela inteira</value></data>
+  <data name="MenuTranslate" xml:space="preserve"><value>Traduzir área da tela</value></data>
+  <data name="MenuTranslation" xml:space="preserve"><value>Tradução…</value></data>
+  <data name="MenuShortcuts" xml:space="preserve"><value>Atalhos</value></data>
+  <data name="TranslateHotkeyTitle" xml:space="preserve"><value>Atalho de tradução</value></data>
+  <data name="TranslateTo" xml:space="preserve"><value>Traduzir para {0}</value></data>
+  <data name="TipLanguage" xml:space="preserve"><value>Trocar o idioma e traduzir de novo</value></data>
+  <data name="TipClosePanel" xml:space="preserve"><value>Fechar o painel (Esc)</value></data>
+  <data name="TranslateAgain" xml:space="preserve"><value>Traduzir de novo</value></data>
+  <data name="TranslationSettings" xml:space="preserve"><value>Configurar a tradução</value></data>
+  <data name="Translating" xml:space="preserve"><value>Traduzindo…</value></data>
+  <data name="TranslationSetup" xml:space="preserve"><value>Escolha como traduzir: com sua chave do DeepL ou com um modelo no seu PC.</value></data>
+  <data name="TranslationConfigure" xml:space="preserve"><value>Configurar</value></data>
+  <data name="TranslationConsent" xml:space="preserve"><value>O texto abaixo sairá deste PC e será enviado para {0}. A imagem nunca é enviada. Oculte antes o que não quiser enviar.</value></data>
+  <data name="TranslationAllow" xml:space="preserve"><value>Permitir e traduzir</value></data>
+  <data name="HeadingTranslation" xml:space="preserve"><value>Tradução</value></data>
+  <data name="HeadingOriginal" xml:space="preserve"><value>Original</value></data>
+  <data name="CopyTranslation" xml:space="preserve"><value>Copiar tradução</value></data>
+  <data name="CopyOriginal" xml:space="preserve"><value>Copiar original</value></data>
+  <data name="ShowOnImage" xml:space="preserve"><value>Mostrar na imagem</value></data>
+  <data name="TranslatedBy" xml:space="preserve"><value>por {0}</value></data>
+  <data name="TranslationFailed" xml:space="preserve"><value>Não foi possível traduzir. A captura continua disponível.</value></data>
+  <data name="TranslationUnreachable" xml:space="preserve"><value>Não foi possível conectar ao serviço de tradução. Confira a internet ou se o servidor local está aberto.</value></data>
+  <data name="TranslationTimeout" xml:space="preserve"><value>O serviço de tradução demorou demais para responder. Tente de novo.</value></data>
+  <data name="TranslationInvalidKey" xml:space="preserve"><value>O DeepL recusou a chave. Confira a chave nas configurações da tradução.</value></data>
+  <data name="TranslationQuota" xml:space="preserve"><value>A cota de tradução da sua conta DeepL acabou.</value></data>
+  <data name="TranslationBusy" xml:space="preserve"><value>O serviço de tradução está sobrecarregado. Tente de novo em instantes.</value></data>
+  <data name="TranslationTooLong" xml:space="preserve"><value>O texto é grande demais. Selecione uma área menor.</value></data>
+  <data name="TranslationModelMissing" xml:space="preserve"><value>O modelo escolhido não está instalado no Ollama. Escolha outro nas configurações da tradução.</value></data>
+  <data name="TranslationTitle" xml:space="preserve"><value>Tradução</value></data>
+  <data name="TranslationTarget" xml:space="preserve"><value>Traduzir para</value></data>
+  <data name="TranslationProviderLabel" xml:space="preserve"><value>Tradutor</value></data>
+  <data name="ProviderDeepL" xml:space="preserve"><value>DeepL (online, com a sua chave)</value></data>
+  <data name="ProviderOllama" xml:space="preserve"><value>Ollama (modelo no seu PC)</value></data>
+  <data name="DeepLKeyLabel" xml:space="preserve"><value>Chave da API do DeepL</value></data>
+  <data name="DeepLKeyNote" xml:space="preserve"><value>Crie uma chave em deepl.com, na área de API da sua conta. Ela é guardada criptografada neste PC.</value></data>
+  <data name="DeepLKeySaved" xml:space="preserve"><value>Há uma chave salva e criptografada. Deixe em branco para mantê-la.</value></data>
+  <data name="DeepLKeyRemove" xml:space="preserve"><value>Remover a chave salva</value></data>
+  <data name="OllamaServerLabel" xml:space="preserve"><value>Endereço do servidor</value></data>
+  <data name="OllamaServerInvalid" xml:space="preserve"><value>O endereço do servidor não é válido.</value></data>
+  <data name="OllamaModelLabel" xml:space="preserve"><value>Modelo</value></data>
+  <data name="OllamaList" xml:space="preserve"><value>Buscar modelos</value></data>
+  <data name="OllamaNote" xml:space="preserve"><value>Os modelos são baixados pelo próprio Ollama e costumam ter alguns GB. Modelos de nuvem do Ollama enviam o texto pela internet.</value></data>
+  <data name="OllamaNoModels" xml:space="preserve"><value>O servidor respondeu, mas não tem nenhum modelo instalado.</value></data>
+  <data name="OllamaModelsFound" xml:space="preserve"><value>Modelos encontrados: {0}</value></data>
+  <data name="TestTranslation" xml:space="preserve"><value>Testar</value></data>
+  <data name="Testing" xml:space="preserve"><value>Conectando…</value></data>
+  <data name="TestWorked" xml:space="preserve"><value>Funcionou: "{0}" virou "{1}".</value></data>
+  <data name="TestNeedsKey" xml:space="preserve"><value>Digite a chave do DeepL para testar.</value></data>
+  <data name="TestNeedsModel" xml:space="preserve"><value>Escolha um modelo para testar.</value></data>
 </root>

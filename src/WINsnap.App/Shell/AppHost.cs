@@ -8,28 +8,34 @@ using WINsnap.App.Overlay;
 using WINsnap.App.Resources;
 using WINsnap.App.Sensitive;
 using WINsnap.App.Services;
+using WINsnap.App.Translation;
 using WINsnap.Capture;
 using WINsnap.Core;
 using WINsnap.Core.Diagnostics;
 using WINsnap.Core.Settings;
 using WINsnap.Ocr;
+using WINsnap.Translation;
 
 namespace WINsnap.App.Shell;
 
 /// <summary>Monta os serviços e liga a bandeja e os atalhos às ações.</summary>
 public sealed class AppHost : IDisposable
 {
-    private const int CaptureHotkeyId = 1, TextHotkeyId = 2;
+    /// <summary>Um atalho global: o título da janela que o altera e onde ele fica nas configurações.</summary>
+    private sealed record Shortcut(GlobalHotkey Hotkey, string Title, Func<AppSettings, HotkeyGesture> Get, Func<AppSettings, string, AppSettings> Set);
+
     /// <summary>Tempo para o menu ou a área oculta da bandeja sumirem antes de congelar a tela.</summary>
     private static readonly TimeSpan TrayDelay = TimeSpan.FromMilliseconds(300);
 
     private readonly SettingsStore _settings;
     private readonly MessageWindow _messages = new();
     private readonly TrayIcon _tray;
-    private readonly GlobalHotkey _hotkey, _textHotkey;
+    private readonly Shortcut _capture, _text, _translate;
+    private readonly Shortcut[] _shortcuts;
     private readonly WindowsOcrEngine _ocr = new();
     private OcrLanguagesWindow? _languagesWindow;
     private SensitiveSettingsWindow? _sensitiveWindow;
+    private TranslationSettingsWindow? _translationWindow;
     private readonly ScreenCapturer _capturer = new();
     private readonly CaptureController _controller;
     private HotkeyWindow? _hotkeyWindow;
@@ -39,41 +45,41 @@ public sealed class AppHost : IDisposable
         _settings = settings;
         _settings.Load();
         _tray = new TrayIcon(_messages);
-        _hotkey = new GlobalHotkey(_messages, CaptureHotkeyId);
-        _textHotkey = new GlobalHotkey(_messages, TextHotkeyId);
+        _capture = new(new(_messages, 1), Texts.HotkeyTitle, s => s.EffectiveCaptureHotkey, (s, g) => s with { CaptureHotkey = g });
+        _text = new(new(_messages, 2), Texts.TextHotkeyTitle, s => s.EffectiveTextHotkey, (s, g) => s with { TextHotkey = g });
+        _translate = new(new(_messages, 3), Texts.TranslateHotkeyTitle, s => s.EffectiveTranslateHotkey, (s, g) => s with { TranslateHotkey = g });
+        _shortcuts = [_capture, _text, _translate];
         var exporter = new CaptureExporter(new ClipboardService(_messages.Handle), () => _settings.Current);
-        _controller = new CaptureController(_capturer, new OverlayPresenter(), exporter, _settings, _ocr, new SensitiveScanner(_ocr, new PaddleOcrEngine(), () => _settings.Current));
+        _controller = new CaptureController(_capturer, new OverlayPresenter(_settings), exporter, _settings, _ocr, new SensitiveScanner(_ocr, new PaddleOcrEngine(), () => _settings.Current));
         _controller.OcrMissing += () => _tray.ShowMessage(Texts.OcrMissing, true, ShowLanguages);
         _controller.Saved += path => _tray.ShowMessage(string.Format(Texts.SavedTo, path), false, () => ShowInExplorer(path));
         _controller.Failed += message => _tray.ShowMessage(message, true);
-        _hotkey.Pressed += () => _ = _controller.StartAsync();
-        _textHotkey.Pressed += () => _ = _controller.StartAsync(textOnly: true);
+        _capture.Hotkey.Pressed += () => _ = _controller.StartAsync();
+        _text.Hotkey.Pressed += () => _ = _controller.StartAsync(CaptureKind.Text);
+        _translate.Hotkey.Pressed += () => _ = _controller.StartAsync(CaptureKind.Translation);
         _tray.Activated += () => _ = CaptureFromTrayAsync();
         _tray.MenuRequested += ShowMenu;
     }
 
     public async Task StartAsync()
     {
-        var gesture = _settings.Current.EffectiveCaptureHotkey;
-        if (_hotkey.Register(gesture)) UpdateTip(gesture);
-        else
+        _tray.Tip = AppInfo.Name;
+        foreach (var s in _shortcuts)
         {
-            _tray.Tip = AppInfo.Name;
-            _tray.ShowMessage(string.Format(Texts.HotkeyInUse, gesture), true, ChangeHotkey);
+            var gesture = s.Get(_settings.Current);
+            if (!s.Hotkey.Register(gesture)) _tray.ShowMessage(string.Format(Texts.HotkeyInUse, gesture), true, () => ChangeHotkey(s));
+            else if (s == _capture) UpdateTip(gesture);
         }
-        var textGesture = _settings.Current.EffectiveTextHotkey;
-        if (!_textHotkey.Register(textGesture))
-            _tray.ShowMessage(string.Format(Texts.HotkeyInUse, textGesture), true, ChangeTextHotkey);
         await _capturer.InitializeAsync();
         await _controller.WarmUpAsync();
     }
 
     public void RecoverFromError() => _controller.Abort(Texts.UnexpectedError);
 
-    private async Task CaptureFromTrayAsync(bool textOnly = false)
+    private async Task CaptureFromTrayAsync(CaptureKind kind = CaptureKind.Image)
     {
         await Task.Delay(TrayDelay);
-        await _controller.StartAsync(textOnly);
+        await _controller.StartAsync(kind);
     }
 
     private void UpdateTip(HotkeyGesture gesture) => _tray.Tip = $"{AppInfo.Name} ({gesture})";
@@ -82,16 +88,19 @@ public sealed class AppHost : IDisposable
     {
         var autoStart = new MenuItem { Header = Texts.MenuAutoStart, IsCheckable = true, IsChecked = AutoStart.IsEnabled };
         autoStart.Click += (_, _) => TryRun(() => AutoStart.IsEnabled = autoStart.IsChecked, Texts.AutoStartFailed);
+        var shortcuts = new MenuItem { Header = Texts.MenuShortcuts };
+        foreach (var s in _shortcuts) shortcuts.Items.Add(Item(s.Title, () => ChangeHotkey(s), s.Get(_settings.Current).ToString()));
         var menu = new ContextMenu
         {
             Placement = PlacementMode.MousePoint,
             Items =
             {
                 Item(Texts.MenuCapture, () => _ = CaptureFromTrayAsync(), _settings.Current.EffectiveCaptureHotkey.ToString()),
-                Item(Texts.MenuCaptureText, () => _ = CaptureFromTrayAsync(true), _settings.Current.EffectiveTextHotkey.ToString()),
+                Item(Texts.MenuCaptureText, () => _ = CaptureFromTrayAsync(CaptureKind.Text), _settings.Current.EffectiveTextHotkey.ToString()),
+                Item(Texts.MenuTranslate, () => _ = CaptureFromTrayAsync(CaptureKind.Translation), _settings.Current.EffectiveTranslateHotkey.ToString()),
                 new Separator(),
-                Item(Texts.MenuChangeHotkey, ChangeHotkey),
-                Item(Texts.MenuChangeTextHotkey, ChangeTextHotkey),
+                shortcuts,
+                Item(Texts.MenuTranslation, ShowTranslationSettings),
                 Item(Texts.MenuSensitive, ShowSensitiveSettings),
                 Item(Texts.MenuOcrLanguages, ShowLanguages),
                 Item(Texts.MenuOpenFolder, OpenFolder),
@@ -111,26 +120,21 @@ public sealed class AppHost : IDisposable
         return item;
     }
 
-    private void ChangeHotkey() => ChangeHotkey(Texts.HotkeyTitle, _settings.Current.EffectiveCaptureHotkey, _hotkey,
-        _settings.Current.EffectiveTextHotkey, _textHotkey, (s, g) => s with { CaptureHotkey = g });
-
-    private void ChangeTextHotkey() => ChangeHotkey(Texts.TextHotkeyTitle, _settings.Current.EffectiveTextHotkey, _textHotkey,
-        _settings.Current.EffectiveCaptureHotkey, _hotkey, (s, g) => s with { TextHotkey = g });
-
-    private void ChangeHotkey(string title, HotkeyGesture current, GlobalHotkey hotkey, HotkeyGesture otherGesture, GlobalHotkey other, Func<AppSettings, string, AppSettings> store)
+    private void ChangeHotkey(Shortcut shortcut)
     {
         if (_hotkeyWindow is not null) { _hotkeyWindow.Activate(); return; }
-        // Os dois saem do ar, senão o próprio app engole a combinação digitada.
-        hotkey.Unregister();
-        other.Unregister();
-        var vm = new HotkeyViewModel(current, g => g != otherGesture && hotkey.Register(g), PrintScreenSetting.IsUsedBySnippingTool, () => Open(PrintScreenSetting.SettingsUri));
-        _hotkeyWindow = new HotkeyWindow(vm) { Title = title };
+        // Todos saem do ar, senão o próprio app engole a combinação digitada.
+        foreach (var s in _shortcuts) s.Hotkey.Unregister();
+        var current = shortcut.Get(_settings.Current);
+        var others = _shortcuts.Where(s => s != shortcut).ToDictionary(s => s, s => s.Get(_settings.Current));
+        var vm = new HotkeyViewModel(current, g => !others.ContainsValue(g) && shortcut.Hotkey.Register(g), PrintScreenSetting.IsUsedBySnippingTool, () => Open(PrintScreenSetting.SettingsUri));
+        _hotkeyWindow = new HotkeyWindow(vm) { Title = shortcut.Title };
         _hotkeyWindow.Closed += (_, _) =>
         {
             _hotkeyWindow = null;
-            if (vm.Accepted is { } g) TryRun(() => _settings.Save(store(_settings.Current, g.ToString())), Texts.SettingsSaveFailed);
-            else hotkey.Register(current);
-            other.Register(otherGesture);
+            if (vm.Accepted is { } g) TryRun(() => _settings.Save(shortcut.Set(_settings.Current, g.ToString())), Texts.SettingsSaveFailed);
+            else shortcut.Hotkey.Register(current);
+            foreach (var (other, gesture) in others) other.Hotkey.Register(gesture);
             UpdateTip(_settings.Current.EffectiveCaptureHotkey);
         };
         _hotkeyWindow.Show();
@@ -145,6 +149,16 @@ public sealed class AppHost : IDisposable
         _sensitiveWindow.Closed += (_, _) => _sensitiveWindow = null;
         _sensitiveWindow.Show();
         _sensitiveWindow.Activate();
+    }
+
+    private void ShowTranslationSettings()
+    {
+        if (_translationWindow is not null) { _translationWindow.Activate(); return; }
+        _translationWindow = new TranslationSettingsWindow(new TranslationSettingsViewModel(_settings.Current, new TranslatorFactory(),
+            change => TryRun(() => _settings.Save(change(_settings.Current)), Texts.SettingsSaveFailed)));
+        _translationWindow.Closed += (_, _) => _translationWindow = null;
+        _translationWindow.Show();
+        _translationWindow.Activate();
     }
 
     private void ShowLanguages()
@@ -178,8 +192,7 @@ public sealed class AppHost : IDisposable
 
     public void Dispose()
     {
-        _hotkey.Dispose();
-        _textHotkey.Dispose();
+        foreach (var s in _shortcuts) s.Hotkey.Dispose();
         _tray.Dispose();
         _capturer.Dispose();
         _messages.Dispose();

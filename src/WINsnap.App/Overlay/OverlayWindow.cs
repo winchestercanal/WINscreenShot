@@ -5,6 +5,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WINsnap.App.Overlay.Toolbar;
+using WINsnap.App.Translation;
 using WINsnap.Core;
 using WINsnap.Core.Geometry;
 using WINsnap.Core.Imaging;
@@ -21,6 +22,7 @@ public sealed class OverlayWindow : Window
     private readonly OverlayLayer _layer = new() { Focusable = true, FocusVisualStyle = null };
     private readonly ToolbarView _toolbar = new() { Visibility = Visibility.Collapsed };
     private readonly InlineTextEditor _text = new();
+    private readonly TranslationPanel _translation = new() { Visibility = Visibility.Collapsed };
     private double _scale = 1;
     private readonly nint _handle;
     private OverlaySession? _session;
@@ -39,7 +41,7 @@ public sealed class OverlayWindow : Window
         Background = Brushes.Black;
         UseLayoutRounding = true;
         RenderOptions.SetBitmapScalingMode(_image, BitmapScalingMode.NearestNeighbor);
-        Content = new Grid { Children = { _image, _layer, new Canvas { Children = { _text, _toolbar } } } };
+        Content = new Grid { Children = { _image, _layer, new Canvas { Children = { _text, _translation, _toolbar } } } };
         _handle = new WindowInteropHelper(this).EnsureHandle();
         SetAttribute(DWMWA_TRANSITIONS_FORCEDISABLED, true);
     }
@@ -49,7 +51,7 @@ public sealed class OverlayWindow : Window
     public MonitorInfo? Monitor { get; private set; }
 
     /// <summary>Prepara e mostra a janela ainda invisível ao usuário (oculta pelo DWM).</summary>
-    public void Attach(OverlaySession session, RedactionLayer redactions, ToolbarViewModel toolbar, MonitorFrame frame, BitmapSource image)
+    public void Attach(OverlaySession session, RedactionLayer redactions, ToolbarViewModel toolbar, TranslationPanelViewModel translation, MonitorFrame frame, BitmapSource image)
     {
         Detach();
         Monitor = frame.Monitor;
@@ -65,6 +67,8 @@ public sealed class OverlayWindow : Window
         _text.Attach(session);
         _toolbar.DataContext = toolbar;
         _toolbar.ApplyTheme();
+        _translation.DataContext = translation;
+        _translation.ApplyTheme();
         OnSessionChanged();
     }
 
@@ -78,6 +82,8 @@ public sealed class OverlayWindow : Window
         _text.Attach(null);
         _toolbar.DataContext = null;
         _toolbar.Visibility = Visibility.Collapsed;
+        _translation.DataContext = null;
+        _translation.Visibility = Visibility.Collapsed;
     }
 
     public void SetCloaked(bool cloaked) => SetAttribute(DWMWA_CLOAK, cloaked);
@@ -135,6 +141,7 @@ public sealed class OverlayWindow : Window
 
     protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
     {
+        if (_translation.IsMouseOver) return; // os textos do painel rolam
         e.Handled = true;
         _wheel += e.Delta; // mouses de alta resolução mandam frações de um passo
         int steps = _wheel / Mouse.MouseWheelDeltaForOneLine;
@@ -157,7 +164,13 @@ public sealed class OverlayWindow : Window
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        if (Keyboard.FocusedElement is TextBox box)
+        if (Keyboard.FocusedElement is TextBox { IsReadOnly: true } read)
+        {
+            // Texto do painel: só copiar e selecionar tudo são dele; o resto são atalhos da captura.
+            if (key is Key.LeftCtrl or Key.RightCtrl || Keyboard.Modifiers == ModifierKeys.Control && (key == Key.A || key == Key.C && read.SelectionLength > 0)) return;
+            LeaveTextBox();
+        }
+        else if (Keyboard.FocusedElement is TextBox box)
         {
             bool done = key == Key.Escape || key == Key.Enter && (!box.AcceptsReturn || Keyboard.Modifiers == ModifierKeys.Control);
             if (!done) return; // o campo trata a digitação, inclusive Ctrl+C e Ctrl+Z
@@ -202,10 +215,13 @@ public sealed class OverlayWindow : Window
     {
         bool visible = session.ShowToolbar && session.ToolbarMonitor == Monitor;
         _toolbar.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        _translation.Visibility = visible && session.TranslationOpen ? Visibility.Visible : Visibility.Collapsed;
         if (!visible) return;
         var selection = session.Selection!.Value.Intersect(Monitor!.Bounds);
-        _toolbar.Place(view.ToDip(selection.IsEmpty ? session.Selection.Value : selection),
-            Monitor.Bounds.Width / _scale, Monitor.Bounds.Height / _scale, session.TextMode || session.ReviewMode || session.Annotations.StyleKind is not null);
+        var area = view.ToDip(selection.IsEmpty ? session.Selection.Value : selection);
+        double width = Monitor.Bounds.Width / _scale, height = Monitor.Bounds.Height / _scale;
+        _toolbar.Place(area, width, height, session.TextMode || session.ReviewMode || session.Annotations.StyleKind is not null);
+        if (session.TranslationOpen) _translation.Place(area, _toolbar.Area, width, height);
     }
 
     private void ApplyZoom(MonitorInfo view)

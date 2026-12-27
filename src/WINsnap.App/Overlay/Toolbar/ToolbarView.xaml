@@ -8,63 +8,10 @@
              Focusable="False" Cursor="Arrow" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12"
              Foreground="{DynamicResource BarText}">
     <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="Visible" />
-        <Style TargetType="ToolTip">
-            <Setter Property="Background" Value="{DynamicResource BarBackground}" />
-            <Setter Property="Foreground" Value="{DynamicResource BarText}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BarBorder}" />
-            <Setter Property="Padding" Value="8,5" />
-        </Style>
-        <Style x:Key="Panel" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource BarBackground}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BarBorder}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="4" />
-            <Setter Property="HorizontalAlignment" Value="Right" />
-        </Style>
-        <Style x:Key="BarButton" TargetType="ButtonBase">
-            <Setter Property="Width" Value="32" />
-            <Setter Property="Height" Value="32" />
-            <Setter Property="Focusable" Value="False" />
-            <Setter Property="Foreground" Value="{DynamicResource BarText}" />
-            <Setter Property="ToolTipService.InitialShowDelay" Value="350" />
-            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
-            <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ButtonBase">
-                        <Border x:Name="Back" CornerRadius="5" Background="Transparent">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource BarHover}" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Back" Property="Opacity" Value="0.7" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Back" Property="Opacity" Value="0.35" />
-                            </Trigger>
-                            <Trigger Property="ToggleButton.IsChecked" Value="True">
-                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource BarAccent}" />
-                                <Setter Property="Foreground" Value="{DynamicResource BarAccentText}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource BarButton}">
-            <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="ContentTemplate">
-                <Setter.Value>
-                    <DataTemplate><TextBlock Text="{Binding}" /></DataTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="/WINsnap;component/Overlay/Toolbar/BarStyles.xaml" />
+        </ResourceDictionary.MergedDictionaries>
         <Style x:Key="Separator" TargetType="Rectangle">
             <Setter Property="Width" Value="1" />
             <Setter Property="Margin" Value="4,6" />
@@ -146,6 +93,7 @@
                 </TextBox>
             </StackPanel>
         </DataTemplate>
+        </ResourceDictionary>
     </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>

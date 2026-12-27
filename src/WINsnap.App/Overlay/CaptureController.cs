@@ -6,6 +6,7 @@ using WINsnap.App.Resources;
 using WINsnap.App.Sensitive;
 using WINsnap.App.Services;
 using WINsnap.App.Shell;
+using WINsnap.App.Translation;
 using WINsnap.Capture;
 using WINsnap.Core.Annotations;
 using WINsnap.Core.Detection;
@@ -17,8 +18,11 @@ using WINsnap.Core.Overlay;
 using WINsnap.Core.Settings;
 using WINsnap.Imaging;
 using WINsnap.Imaging.Redaction;
+using WINsnap.Translation;
 
 namespace WINsnap.App.Overlay;
+
+public enum CaptureKind { Image, Text, Translation }
 
 /// <summary>Conduz uma captura: congelar, mostrar o overlay, executar a ação e liberar a memória.</summary>
 public sealed class CaptureController
@@ -31,6 +35,10 @@ public sealed class CaptureController
     private RedactionLayer? _redactions;
     private readonly IOcrEngine _ocr;
     private readonly SensitiveScanner _scanner;
+    private readonly TranslatorFactory _translators = new();
+    private readonly TranslationFlow _translation;
+    /// <summary>Copiar ou salvar pedido enquanto a tradução ainda corre.</summary>
+    private OverlayAction? _afterTranslation;
     /// <summary>Resultado da busca: false se ela ficou incompleta.</summary>
     private Task<bool> _scan = Task.FromResult(true);
     private bool _busy, _reading;
@@ -43,6 +51,8 @@ public sealed class CaptureController
         _settings = settings;
         _ocr = ocr;
         _scanner = scanner;
+        _translation = new TranslationFlow(settings, _translators);
+        overlay.TranslationRequested += RunTranslation;
         overlay.KeyPressed += OnKey;
         overlay.ActionRequested += Run;
     }
@@ -72,8 +82,8 @@ public sealed class CaptureController
         ReleaseMemory();
     }
 
-    /// <param name="textOnly">Definir a área já copia o texto dela e fecha.</param>
-    public async Task StartAsync(bool textOnly = false)
+    /// <param name="kind">Com Text, definir a área já copia o texto dela e fecha. Com Translation, já traduz.</param>
+    public async Task StartAsync(CaptureKind kind = CaptureKind.Image)
     {
         if (_busy || _session is not null) return;
         _busy = true;
@@ -83,11 +93,13 @@ public sealed class CaptureController
             var windows = WindowFinder.GetWindows();
             var screen = await _capturer.CaptureAsync(MonitorEnumerator.GetMonitors());
             double captured = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            _session = NewSession(screen, windows, textOnly);
+            _session = NewSession(screen, windows, kind);
             _redactions = new RedactionLayer(screen, e => Log.Error("Ocultação", e));
             _session.ColorPicked += color => _ = CopyColorAsync(color);
             _session.TextNeeded += () => _ = ReadTextAsync();
             _session.ScanNeeded += () => { if (_scan.IsCompleted) _scan = ScanAsync(); };
+            _session.TranslationNeeded += () => _ = TranslateAsync();
+            _session.TranslationClosed += StopTranslation;
             _session.TextAreaChosen += () => _ = ExtractTextAsync();
             double visible = 0;
             await _overlay.ShowAsync(_session, _redactions, () => visible = Stopwatch.GetElapsedTime(start).TotalMilliseconds);
@@ -128,10 +140,66 @@ public sealed class CaptureController
         }
     }
 
+    private void StopTranslation()
+    {
+        _translation.Cancel();
+        _afterTranslation = null;
+    }
+
+    private async Task TranslateAsync()
+    {
+        if (_session is not { } session) return;
+        _afterTranslation = null;
+        bool done = await _translation.RunAsync(session, area => RecognizeAsync(session, area), area => HiddenImageAsync(session, area, _ => true));
+        if (session != _session || _translation.IsRunning) return;
+        if (_afterTranslation is not { } action) return;
+        _afterTranslation = null;
+        if (done) Run(action);
+    }
+
+    private void RunTranslation(TranslationAction action)
+    {
+        if (_session is not { } session || _busy) return;
+        switch (action)
+        {
+            case TranslationAction.Again: session.RequestTranslation(); break;
+            case TranslationAction.ToggleOnImage: _translation.ToggleOnImage(session); break;
+            case TranslationAction.CopyOriginal: _ = CopyTextAsync(session.Translation.Original); break;
+            case TranslationAction.CopyTranslation: _ = CopyTextAsync(session.Translation.Translated); break;
+            case TranslationAction.Allow when session.Translation.Detail is { } destination:
+                TrySave(() => _translation.Allow(destination), session, session.RequestTranslation);
+                break;
+            case TranslationAction.Configure:
+                bool saved = false;
+                _overlay.ShowDialog(new TranslationSettingsWindow(new TranslationSettingsViewModel(_settings.Current, _translators,
+                    change => TrySave(() => _settings.Save(change(_settings.Current)), session, () => saved = true))));
+                if (saved) session.RequestTranslation();
+                break;
+        }
+    }
+
+    private static void TrySave(Action save, OverlaySession session, Action then)
+    {
+        try { save(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Configurações de tradução", e);
+            session.SetError(Texts.SettingsSaveFailed);
+            return;
+        }
+        then();
+    }
+
     private void Run(OverlayAction action)
     {
         if (_session is not { } session || _busy) return;
         session.Edit(a => a.FinishText());
+        if (_translation.IsRunning && action is not (OverlayAction.Cancel or OverlayAction.CopyText))
+        {
+            // Sair agora levaria a imagem sem a tradução que foi pedida.
+            _afterTranslation = action;
+            return;
+        }
         switch (action)
         {
             case OverlayAction.Copy when session.Text is { HasSelection: true } text: _ = CopyTextAsync(text.Text); break;
@@ -144,11 +212,11 @@ public sealed class CaptureController
         }
     }
 
-    private OverlaySession NewSession(FrozenScreen screen, IReadOnlyList<PixelRect> windows, bool textOnly = false)
+    private OverlaySession NewSession(FrozenScreen screen, IReadOnlyList<PixelRect> windows, CaptureKind kind = CaptureKind.Image)
     {
         var settings = _settings.Current;
         var editor = new AnnotationEditor(settings.ToolStyles, AnnotationRenderer.MeasureText);
-        return new(screen, windows, NativeMethods.CursorPosition, editor, new SensitiveReview(editor, settings.EffectiveSensitiveEffect, settings.SensitiveOff)) { IsTextCapture = textOnly };
+        return new(screen, windows, NativeMethods.CursorPosition, editor, new SensitiveReview(editor, settings.EffectiveSensitiveEffect, settings.SensitiveOff)) { IsTextCapture = kind == CaptureKind.Text, IsTranslateCapture = kind == CaptureKind.Translation };
     }
 
     private async Task CopyColorAsync(PixelColor color)
@@ -204,15 +272,20 @@ public sealed class CaptureController
             complete = false;
             try
             {
-                var image = await HiddenImageAsync(session, area, a => a.Source is null or SensitiveKind.Manual);
-                complete = await _scanner.ScanAsync(image, r =>
+                Func<Annotation, bool> include = a => a.Source is null or SensitiveKind.Manual;
+                complete = await _scanner.ScanAsync(await HiddenImageAsync(session, area, include), Found);
+                // A tradução muda o texto de lugar: o que está à vista também precisa ser conferido.
+                if (session == _session && session.Selection == area && TranslationFlow.IsOnImage(session))
+                    complete &= await _scanner.ScanAsync(await HiddenImageAsync(session, area, include, translated: true), Found);
+
+                void Found(ScanResult r)
                 {
                     if (session != _session || session.Selection != area) return;
                     var text = r.Text.Transform(1, area.X, area.Y);
                     session.Edit(_ => session.Review.Add(text, r.Detections.Select(d => d with { Bounds = OcrResult.Transform(d.Bounds, 1, area.X, area.Y) }),
                         p => MonitorLayout.At(session.Monitors, new((int)p.X, (int)p.Y)).Scale, step));
                     Log.Info($"Dados sensíveis em {area.Width}x{area.Height}: leitura em {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
-                });
+                }
             }
             catch (Exception e) { Log.Error("Busca de dados sensíveis", e); }
             if (session != _session) return complete;
@@ -256,9 +329,9 @@ public sealed class CaptureController
     }
 
     /// <summary>A área com as ocultações escolhidas já aplicadas.</summary>
-    private async Task<PixelBuffer> HiddenImageAsync(OverlaySession session, PixelRect area, Func<Annotation, bool> include)
+    private async Task<PixelBuffer> HiddenImageAsync(OverlaySession session, PixelRect area, Func<Annotation, bool> include, bool translated = false)
     {
-        var hidden = session.Annotations.Visible.Where(a => a.Kind.IsRedaction() && include(a)).ToList();
+        var hidden = session.Annotations.Visible.Where(a => a.Kind.IsRedaction() && include(a) || translated && a is TranslationAnnotation).ToList();
         var redactions = _redactions!;
         var crop = await Task.Run(() => session.Screen.Crop(area));
         return hidden.Count == 0 ? crop : AnnotationRenderer.Compose(crop, area, hidden, redactions);
@@ -404,6 +477,8 @@ public sealed class CaptureController
     {
         _overlay.Close();
         if (_session is { } session) Remember(session);
+        _translation.Forget();
+        _afterTranslation = null;
         _session = null;
         _redactions = null;
         ReleaseMemory();

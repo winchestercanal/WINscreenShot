@@ -10,7 +10,7 @@ namespace WINsnap.Tests;
 
 public class RedactionTests(ITestOutputHelper output)
 {
-    private static readonly PixelRect Area = new(-200, 100, 400, 240);
+    internal static readonly PixelRect Area = new(-200, 100, 400, 240);
     /// <summary>Onde fica o "segredo", em coordenadas da tela.</summary>
     private static readonly RectD Secret = new(-100, 160, 60, 200);
 
@@ -258,7 +258,7 @@ public class RedactionTests(ITestOutputHelper output)
         }
     }
 
-    private static PixelBuffer Compose(PixelBuffer image, params Annotation[] items)
+    internal static PixelBuffer Compose(PixelBuffer image, params Annotation[] items)
     {
         PixelBuffer? result = null;
         Exception? error = null;

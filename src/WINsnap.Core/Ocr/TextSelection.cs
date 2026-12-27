@@ -25,6 +25,9 @@ public sealed class TextSelection(OcrResult result)
     /// <summary>Um retângulo por linha, cobrindo também os espaços entre as palavras.</summary>
     public IEnumerable<RectD> SelectedAreas => !HasSelection ? [] : _words[Range].GroupBy(w => w.Line, w => w.Word).Select(l => new OcrLine([.. l]).Bounds);
 
+    /// <summary>Só o trecho selecionado, ainda separado em linhas.</summary>
+    public OcrResult SelectedResult => !HasSelection ? OcrResult.Empty : new([.. _words[Range].GroupBy(w => w.Line, w => w.Word).Select(l => new OcrLine([.. l]))]);
+
     private Range Range => Math.Min(_anchor, _focus)..(Math.Max(_anchor, _focus) + 1);
 
     /// <summary>Texto selecionado, com as quebras de linha da imagem.</summary>

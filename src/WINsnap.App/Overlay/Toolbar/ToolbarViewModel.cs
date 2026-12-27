@@ -96,7 +96,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
     {
         var a = _session.Annotations;
         var mode = _session.TextMode ? ToolMode.Text : _session.ReviewMode ? ToolMode.Review : ToolMode.Draw;
-        foreach (var t in Tools) t.IsActive = t.Mode == mode && t.Kind == a.Tool;
+        foreach (var t in Tools) t.IsActive = t.Mode == ToolMode.Translate ? _session.TranslationOpen : t.Mode == mode && t.Kind == a.Tool;
         ShowStyles = mode == ToolMode.Draw;
         ShowText = mode == ToolMode.Text;
         ShowReview = mode == ToolMode.Review;
@@ -154,6 +154,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
     {
         if (tool.Mode == ToolMode.Text) { _session.ToggleTextMode(); return; }
         if (tool.Mode == ToolMode.Review) { _session.ToggleReviewMode(); return; }
+        if (tool.Mode == ToolMode.Translate) { _session.ToggleTranslation(); return; }
         _session.LeaveModes();
         _session.Edit(a => a.SelectTool(tool.IsActive ? null : tool.Kind));
     }
