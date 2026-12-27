@@ -155,7 +155,7 @@ public sealed class AppHost : IDisposable
     {
         if (_translationWindow is not null) { _translationWindow.Activate(); return; }
         _translationWindow = new TranslationSettingsWindow(new TranslationSettingsViewModel(_settings.Current, new TranslatorFactory(),
-            change => TryRun(() => _settings.Save(change(_settings.Current)), Texts.SettingsSaveFailed)));
+            change => TryRun(() => _settings.Save(change(_settings.Current)), Texts.SettingsSaveFailed), Open));
         _translationWindow.Closed += (_, _) => _translationWindow = null;
         _translationWindow.Show();
         _translationWindow.Activate();
@@ -176,7 +176,7 @@ public sealed class AppHost : IDisposable
         Open(_settings.Current.EffectiveSaveFolder);
     }, Texts.OpenFolderFailed);
 
-    private static void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
+    internal static void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
 
     private static void ShowInExplorer(string path) => Process.Start("explorer.exe", $"/select,\"{path}\"").Dispose();
 

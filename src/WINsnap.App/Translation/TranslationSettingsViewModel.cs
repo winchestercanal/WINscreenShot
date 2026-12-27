@@ -8,8 +8,10 @@ using WINsnap.Translation;
 
 namespace WINsnap.App.Translation;
 
-public sealed partial class TranslationSettingsViewModel(AppSettings settings, TranslatorFactory translators, Action<Func<AppSettings, AppSettings>> save) : ObservableObject
+public sealed partial class TranslationSettingsViewModel(AppSettings settings, TranslatorFactory translators, Action<Func<AppSettings, AppSettings>> save, Action<string> openLink) : ObservableObject
 {
+    /// <summary>Página das chaves na conta. O DeepL pede para entrar ou criar a conta antes, se for preciso.</summary>
+    public const string DeepLKeyPage = "https://www.deepl.com/your-account/keys";
     private const string TestPhrase = "Good morning";
     private readonly bool _hasSavedKey = SecretProtector.Unprotect(settings.DeepLKey) is not null;
 
@@ -60,6 +62,17 @@ public sealed partial class TranslationSettingsViewModel(AppSettings settings, T
         }
         save(Apply);
         CloseRequested?.Invoke();
+    }
+
+    [RelayCommand]
+    private void OpenKeyPage()
+    {
+        try { openLink(DeepLKeyPage); }
+        catch (Exception e)
+        {
+            Log.Error("Abrir o navegador", e);
+            Message = string.Format(Texts.LinkOpenFailed, DeepLKeyPage);
+        }
     }
 
     /// <summary>Traduz uma frase fixa com o que está na tela, sem salvar.</summary>

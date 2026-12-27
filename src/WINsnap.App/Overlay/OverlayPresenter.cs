@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using WINsnap.App.Overlay.Toolbar;
+using WINsnap.App.Shell;
 using WINsnap.App.Translation;
 using WINsnap.Core.Diagnostics;
 using WINsnap.Core.Geometry;
@@ -94,7 +95,15 @@ public sealed class OverlayPresenter(SettingsStore settings)
         dialog.Owner = Front;
         dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
         dialog.ShowDialog();
+        foreach (var w in _windows) w.Topmost = true;
         Front.TakeFocus();
+    }
+
+    /// <summary>Abre o navegador com uma janela do app aberta. Até ela fechar, a captura deixa de ficar sempre no topo, senão cobriria a página.</summary>
+    public void OpenLink(string address)
+    {
+        foreach (var w in _windows) w.Topmost = false;
+        AppHost.Open(address);
     }
 
     private OverlayWindow Front => _windows.Take(_active).FirstOrDefault(w => w.IsActive) ?? _windows[0];

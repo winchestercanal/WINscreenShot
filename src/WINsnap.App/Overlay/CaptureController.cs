@@ -172,7 +172,7 @@ public sealed class CaptureController
             case TranslationAction.Configure:
                 bool saved = false;
                 _overlay.ShowDialog(new TranslationSettingsWindow(new TranslationSettingsViewModel(_settings.Current, _translators,
-                    change => TrySave(() => _settings.Save(change(_settings.Current)), session, () => saved = true))));
+                    change => TrySave(() => _settings.Save(change(_settings.Current)), session, () => saved = true), _overlay.OpenLink)));
                 if (saved) session.RequestTranslation();
                 break;
         }

@@ -163,6 +163,8 @@ public static class Texts
     public static string ProviderOllama => Get();
     public static string DeepLKeyLabel => Get();
     public static string DeepLKeyNote => Get();
+    public static string DeepLKeyPageLink => Get();
+    public static string LinkOpenFailed => Get();
     public static string DeepLKeySaved => Get();
     public static string DeepLKeyRemove => Get();
     public static string OllamaServerLabel => Get();

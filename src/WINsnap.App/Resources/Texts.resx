@@ -156,7 +156,9 @@
   <data name="ProviderDeepL" xml:space="preserve"><value>DeepL (online, com a sua chave)</value></data>
   <data name="ProviderOllama" xml:space="preserve"><value>Ollama (modelo no seu PC)</value></data>
   <data name="DeepLKeyLabel" xml:space="preserve"><value>Chave da API do DeepL</value></data>
-  <data name="DeepLKeyNote" xml:space="preserve"><value>Crie uma chave em deepl.com, na área de API da sua conta. Ela é guardada criptografada neste PC.</value></data>
+  <data name="DeepLKeyNote" xml:space="preserve"><value>Crie a chave na sua conta do DeepL e cole aqui. Ela é guardada criptografada neste PC.</value></data>
+  <data name="DeepLKeyPageLink" xml:space="preserve"><value>Abrir a página de chaves no deepl.com</value></data>
+  <data name="LinkOpenFailed" xml:space="preserve"><value>Não foi possível abrir o navegador. O endereço é {0}</value></data>
   <data name="DeepLKeySaved" xml:space="preserve"><value>Há uma chave salva e criptografada. Deixe em branco para mantê-la.</value></data>
   <data name="DeepLKeyRemove" xml:space="preserve"><value>Remover a chave salva</value></data>
   <data name="OllamaServerLabel" xml:space="preserve"><value>Endereço do servidor</value></data>
