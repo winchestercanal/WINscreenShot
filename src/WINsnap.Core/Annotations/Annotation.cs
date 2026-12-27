@@ -68,7 +68,7 @@ public sealed record LineAnnotation(Guid Id, ToolKind Kind, ToolStyle Style, dou
         : this with { End = constrain ? Snap45(Start, p) : p };
 }
 
-/// <summary>Retângulo e elipse.</summary>
+/// <summary>Retângulo, elipse e áreas ocultadas.</summary>
 public sealed record BoxAnnotation(Guid Id, ToolKind Kind, ToolStyle Style, double Scale, RectD Box)
     : Annotation(Id, Kind, Style, Scale)
 {
@@ -77,6 +77,7 @@ public sealed record BoxAnnotation(Guid Id, ToolKind Kind, ToolStyle Style, doub
 
     public override bool HitTest(PointD p, double tolerance)
     {
+        if (Kind.IsRedaction()) return Box.Inflate(tolerance).Contains(p);
         double reach = PixelSize / 2 + tolerance;
         if (!Box.Inflate(reach).Contains(p)) return false;
         if (Kind == ToolKind.Rectangle)
@@ -97,11 +98,14 @@ public sealed record BoxAnnotation(Guid Id, ToolKind Kind, ToolStyle Style, doub
     }
 }
 
-/// <summary>Caneta livre e marca-texto.</summary>
+/// <summary>Caneta livre, marca-texto e áreas ocultadas com pincel.</summary>
 public sealed record StrokeAnnotation(Guid Id, ToolKind Kind, ToolStyle Style, double Scale, ImmutableList<PointD> Points)
     : Annotation(Id, Kind, Style, Scale)
 {
     private RectD? _bounds;
+
+    /// <summary>Largura do traço em pixels físicos.</summary>
+    public double Thickness => Kind.IsRedaction() ? Style.BrushSize * Scale : PixelSize;
 
     // O record copia campos privados; as cópias que mudam os pontos precisam recalcular.
     private StrokeAnnotation(StrokeAnnotation original) : base(original) => Points = original.Points;
@@ -110,7 +114,7 @@ public sealed record StrokeAnnotation(Guid Id, ToolKind Kind, ToolStyle Style, d
 
     public override bool HitTest(PointD p, double tolerance)
     {
-        double reach = PixelSize / 2 + tolerance;
+        double reach = Thickness / 2 + tolerance;
         if (!Bounds.Inflate(reach).Contains(p)) return false;
         var previous = Points[0];
         foreach (var next in Points)

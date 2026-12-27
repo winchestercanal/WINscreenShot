@@ -4,6 +4,7 @@ using WINsnap.Core.Geometry;
 using WINsnap.Core.Imaging;
 using WINsnap.Core.Overlay;
 using WINsnap.Imaging;
+using WINsnap.Imaging.Redaction;
 
 namespace WINsnap.Tests;
 
@@ -239,7 +240,7 @@ public class AnnotationTests
         Exception? error = null;
         var thread = new Thread(() =>
         {
-            try { result = AnnotationRenderer.Compose(image, Area, items); }
+            try { result = AnnotationRenderer.Compose(image, Area, items, new RedactionLayer(RedactionTests.Screen(image, Area))); }
             catch (Exception e) { error = e; }
         });
         thread.SetApartmentState(ApartmentState.STA);

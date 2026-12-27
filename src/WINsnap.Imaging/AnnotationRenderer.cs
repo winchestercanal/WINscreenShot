@@ -6,6 +6,7 @@ using System.Windows.Media.Imaging;
 using WINsnap.Core.Annotations;
 using WINsnap.Core.Geometry;
 using WINsnap.Core.Imaging;
+using WINsnap.Imaging.Redaction;
 
 namespace WINsnap.Imaging;
 
@@ -21,13 +22,18 @@ public static class AnnotationRenderer
     public static FontWeight TextWeight => TextFace.Weight;
 
     /// <summary>Desenha em pixels da área virtual; quem chama aplica a transformação de destino.</summary>
-    public static void Draw(DrawingContext dc, IEnumerable<Annotation> annotations)
+    /// <param name="patches">Áreas ocultadas já calculadas, pelo Id da anotação.</param>
+    public static void Draw(DrawingContext dc, IEnumerable<Annotation> annotations, IReadOnlyDictionary<Guid, RedactionPatch> patches)
     {
         int step = 0;
         foreach (var a in annotations)
         {
             switch (a)
             {
+                case { } r when r.Kind.IsRedaction():
+                    if (patches.TryGetValue(r.Id, out var patch))
+                        dc.DrawImage(patch.Image, new Rect(patch.Area.X, patch.Area.Y, patch.Area.Width, patch.Area.Height));
+                    break;
                 case LineAnnotation { Kind: ToolKind.Arrow } arrow: DrawArrow(dc, arrow); break;
                 case LineAnnotation line: dc.DrawLine(PenFor(line), ToPoint(line.Start), ToPoint(line.End)); break;
                 case BoxAnnotation box: DrawBox(dc, box); break;
@@ -39,7 +45,7 @@ public static class AnnotationRenderer
     }
 
     /// <summary>Achata as anotações sobre o recorte. Precisa rodar na thread da interface.</summary>
-    public static PixelBuffer Compose(PixelBuffer image, PixelRect area, IReadOnlyCollection<Annotation> annotations)
+    public static PixelBuffer Compose(PixelBuffer image, PixelRect area, IReadOnlyCollection<Annotation> annotations, RedactionLayer redactions)
     {
         if (annotations.Count == 0) return image;
         var visual = new DrawingVisual();
@@ -48,7 +54,7 @@ public static class AnnotationRenderer
         {
             dc.DrawImage(ImageExporter.ToBitmapSource(image), new Rect(0, 0, image.Width, image.Height));
             dc.PushTransform(new TranslateTransform(-area.X, -area.Y));
-            Draw(dc, annotations);
+            Draw(dc, annotations, redactions.Update(annotations));
         }
         var target = new RenderTargetBitmap(image.Width, image.Height, 96, 96, PixelFormats.Pbgra32);
         target.Render(visual);

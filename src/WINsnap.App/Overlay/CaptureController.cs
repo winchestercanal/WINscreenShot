@@ -13,6 +13,7 @@ using WINsnap.Core.Imaging;
 using WINsnap.Core.Overlay;
 using WINsnap.Core.Settings;
 using WINsnap.Imaging;
+using WINsnap.Imaging.Redaction;
 
 namespace WINsnap.App.Overlay;
 
@@ -24,6 +25,7 @@ public sealed class CaptureController
     private readonly CaptureExporter _exporter;
     private readonly SettingsStore _settings;
     private OverlaySession? _session;
+    private RedactionLayer? _redactions;
     private bool _busy;
 
     public CaptureController(IScreenCapturer capturer, OverlayPresenter overlay, CaptureExporter exporter, SettingsStore settings)
@@ -47,7 +49,8 @@ public sealed class CaptureController
         try
         {
             var screen = await _capturer.CaptureAsync(MonitorEnumerator.GetMonitors());
-            await _overlay.WarmUpAsync(NewSession(screen, []));
+            await _overlay.WarmUpAsync(NewSession(screen, []), new RedactionLayer(screen));
+            await Task.Run(RedactionLayer.WarmUp);
         }
         catch (Exception e) { Log.Error("Aquecimento", e); }
         finally
@@ -69,9 +72,10 @@ public sealed class CaptureController
             var screen = await _capturer.CaptureAsync(MonitorEnumerator.GetMonitors());
             double captured = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             _session = NewSession(screen, windows);
+            _redactions = new RedactionLayer(screen, e => Log.Error("Ocultação", e));
             _session.ColorPicked += color => _ = CopyColorAsync(color);
             double visible = 0;
-            await _overlay.ShowAsync(_session, () => visible = Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+            await _overlay.ShowAsync(_session, _redactions, () => visible = Stopwatch.GetElapsedTime(start).TotalMilliseconds);
             Log.Info($"Overlay visível em {visible:0} ms (captura {captured:0} ms, teclado pronto em {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms)");
         }
         catch (Exception e)
@@ -221,7 +225,7 @@ public sealed class CaptureController
         {
             long start = Stopwatch.GetTimestamp();
             var crop = await Task.Run(() => session.Screen.Crop(area));
-            await export(AnnotationRenderer.Compose(crop, area, session.Annotations.Visible));
+            await export(AnnotationRenderer.Compose(crop, area, session.Annotations.Visible, _redactions!));
             Log.Info($"Exportação de {area.Width}x{area.Height} em {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
             Finish();
         }
@@ -229,7 +233,7 @@ public sealed class CaptureController
         {
             Log.Error("Exportação", e);
             session.SetError(failure);
-            await _overlay.ShowAsync(session);
+            await _overlay.ShowAsync(session, _redactions!);
         }
         finally { _busy = false; }
     }
@@ -239,6 +243,7 @@ public sealed class CaptureController
         _overlay.Close();
         if (_session is { } session) RememberStyles(session.Annotations.Styles);
         _session = null;
+        _redactions = null;
         ReleaseMemory();
     }
 

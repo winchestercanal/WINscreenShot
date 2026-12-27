@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:o="clr-namespace:WINsnap.App.Overlay"
              xmlns:t="clr-namespace:WINsnap.App.Overlay.Toolbar"
+             xmlns:c="clr-namespace:WINsnap.Core.Annotations;assembly=WINsnap.Core"
              xmlns:r="clr-namespace:WINsnap.App.Resources"
              Focusable="False" Cursor="Arrow" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12"
              Foreground="{DynamicResource BarText}">
@@ -144,6 +145,7 @@
         </Border>
         <Border x:Name="Options" Grid.Row="2" Style="{StaticResource Panel}">
             <StackPanel Orientation="Horizontal" Height="32">
+                <StackPanel Orientation="Horizontal" Visibility="{Binding SupportsColor, Converter={StaticResource Visible}}">
                 <ItemsControl ItemsSource="{Binding Swatches}" Focusable="False" Margin="4,0,0,0" VerticalAlignment="Center">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
@@ -182,9 +184,36 @@
                     </TextBox.Template>
                 </TextBox>
                 <Rectangle Style="{StaticResource Separator}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="4,0,0,0" Visibility="{Binding SupportsSize, Converter={StaticResource Visible}}">
                 <Slider Width="110" Style="{StaticResource SizeSlider}" VerticalAlignment="Center" ToolTip="{Binding SizeTip}"
                         Minimum="{Binding MinSize}" Maximum="{Binding MaxSize}" Value="{Binding Size}" />
                 <TextBlock Width="26" Text="{Binding Size}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" />
+                </StackPanel>
+                <ToggleButton Style="{StaticResource BarButton}" IsChecked="{Binding Brush}" ToolTip="{x:Static r:Texts.OptionBrush}"
+                              Visibility="{Binding SupportsBrush, Converter={StaticResource Visible}}">
+                    <Path Width="16" Height="16" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M3,11 C5,4 8,4 8.5,8 C9,12 11,12 13,5"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                </ToggleButton>
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding SupportsBrush}" Value="True" />
+                                        <Condition Binding="{Binding Brush}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <Slider Width="90" Margin="6,0,0,0" Style="{StaticResource SizeSlider}" VerticalAlignment="Center" ToolTip="{x:Static r:Texts.OptionBrushSize}"
+                            Minimum="{x:Static c:ToolStyle.MinBrush}" Maximum="{x:Static c:ToolStyle.MaxBrush}" Value="{Binding BrushSize}" />
+                    <TextBlock Width="26" Text="{Binding BrushSize}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" />
+                </StackPanel>
                 <ToggleButton Style="{StaticResource BarButton}" IsChecked="{Binding Fill}" ToolTip="{Binding FillTip}"
                               Visibility="{Binding SupportsFill, Converter={StaticResource Visible}}">
                     <Border Width="14" Height="14" CornerRadius="2" BorderThickness="1.4" x:Name="FillIcon"

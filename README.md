@@ -2,7 +2,7 @@
 
 Captura de tela para Windows 11 com edição no local. O nome do produto fica em `src/WINsnap.Core/AppInfo.cs`.
 
-**Estado:** Fase 2 de 7 (captura, barra no local, anotações, desfazer/refazer, fixar na tela e copiar a cor de um pixel).
+**Estado:** Fase 3 de 7 (captura, barra no local, anotações, fixar na tela, copiar a cor de um pixel, desfoque, mosaico, tarja e borracha mágica).
 
 ## Compilar, testar e executar
 
@@ -24,6 +24,7 @@ dotnet run --project tests/WINsnap.Tests
 | Arrastar | Seleciona uma área |
 | Ctrl+clique | Seleciona a janela destacada |
 | V, A, L, R, E, P, M, T, N | Selecionar, seta, linha, retângulo, elipse, caneta, marca-texto, texto, passos (a mesma tecla desliga) |
+| D, Q, B, X | Desfoque, mosaico, tarja sólida, borracha mágica (retângulo ou pincel) |
 | Shift ao desenhar | Quadrado, círculo ou linha em ângulos de 45° |
 | Duplo clique em um texto | Edita o texto (Esc ou Ctrl+Enter conclui) |
 | Delete | Exclui o objeto selecionado |
@@ -36,11 +37,19 @@ dotnet run --project tests/WINsnap.Tests
 | F12 | Salvar como |
 | Esc | Sai do texto, da ferramenta e do objeto; depois fecha |
 
+## Ocultar informações
+
+- **Tarja sólida** é a opção segura para senhas e chaves: nenhum pixel coberto entra na imagem.
+- **Borracha mágica** também não usa os pixels cobertos. Fundo liso recebe a cor dominante da borda, degradê é interpolado e textura é reconstruída (Telea, OpenCV). Texturas fortes ficam com aparência borrada.
+- **Desfoque e mosaico** são calculados a partir do original, então versões leves podem ser revertidas.
+
+A imagem copiada, salva ou fixada é achatada e não guarda o original.
+
 ## Estrutura
 
 - `WINsnap.Core`: geometria, sessão do overlay, anotações, imagem, configurações. Sem interface gráfica.
 - `WINsnap.Capture`: Windows.Graphics.Capture, GDI de reserva, HDR, monitores e janelas.
-- `WINsnap.Imaging`: desenho das anotações, codificação dos arquivos e da área de transferência.
+- `WINsnap.Imaging`: desenho das anotações, efeitos de ocultação, codificação dos arquivos e da área de transferência.
 - `WINsnap.App`: bandeja, atalho, overlay, barra, janela fixada e textos (`Resources/Texts.resx`).
 
 ## Dados locais
@@ -53,4 +62,5 @@ Configurações e log técnico ficam em `%APPDATA%\WINsnap`. O log guarda tempos
 |---|---|---|
 | Vortice.Direct3D11 | MIT | Ler os quadros capturados |
 | CommunityToolkit.Mvvm | MIT | MVVM |
+| OpenCvSharp4 e runtime.win.slim | Apache-2.0 | Desfoque e borracha mágica |
 | xunit.v3 | Apache-2.0 | Somente testes |

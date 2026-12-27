@@ -9,6 +9,7 @@ using WINsnap.Core;
 using WINsnap.Core.Geometry;
 using WINsnap.Core.Imaging;
 using WINsnap.Core.Overlay;
+using WINsnap.Imaging.Redaction;
 using static WINsnap.App.NativeMethods;
 
 namespace WINsnap.App.Overlay;
@@ -46,7 +47,7 @@ public sealed class OverlayWindow : Window
     public MonitorInfo? Monitor { get; private set; }
 
     /// <summary>Prepara e mostra a janela ainda invisível ao usuário (oculta pelo DWM).</summary>
-    public void Attach(OverlaySession session, ToolbarViewModel toolbar, MonitorFrame frame, BitmapSource image)
+    public void Attach(OverlaySession session, RedactionLayer redactions, ToolbarViewModel toolbar, MonitorFrame frame, BitmapSource image)
     {
         Detach();
         Monitor = frame.Monitor;
@@ -58,7 +59,7 @@ public sealed class OverlayWindow : Window
         Show();
         Place(); // a troca de DPI ao mudar de monitor pode ter alterado o tamanho
         ApplyDpi();
-        _layer.Attach(session, frame.Monitor);
+        _layer.Attach(session, redactions, frame.Monitor);
         _text.Attach(session);
         _toolbar.DataContext = toolbar;
         _toolbar.ApplyTheme();

@@ -8,6 +8,7 @@ using WINsnap.Core.Annotations;
 using WINsnap.Core.Geometry;
 using WINsnap.Core.Overlay;
 using WINsnap.Imaging;
+using WINsnap.Imaging.Redaction;
 
 namespace WINsnap.App.Overlay;
 
@@ -30,6 +31,7 @@ public sealed class OverlayLayer : FrameworkElement
     private readonly byte[] _lensData = new byte[LensPixels * LensPixels * 4];
     private OverlaySession? _session;
     private MonitorInfo? _monitor;
+    private RedactionLayer? _redactions;
     private ViewState _drawn;
     private double _scale = 1;
 
@@ -48,9 +50,10 @@ public sealed class OverlayLayer : FrameworkElement
         set { _scale = value; InvalidateVisual(); }
     }
 
-    public void Attach(OverlaySession session, MonitorInfo monitor)
+    public void Attach(OverlaySession session, RedactionLayer redactions, MonitorInfo monitor)
     {
         _session = session;
+        _redactions = redactions;
         _monitor = monitor;
         _drawn = default;
         InvalidateVisual();
@@ -59,6 +62,7 @@ public sealed class OverlayLayer : FrameworkElement
     public void Detach()
     {
         _session = null;
+        _redactions = null;
         InvalidateVisual();
     }
 
@@ -139,7 +143,7 @@ public sealed class OverlayLayer : FrameworkElement
         if (_drawn.Annotations is not { IsEmpty: false } items) return;
         dc.PushClip(new RectangleGeometry(new Rect(clip.X, clip.Y, clip.Width, clip.Height)));
         dc.PushTransform(new MatrixTransform(1 / _scale, 0, 0, 1 / _scale, -_monitor!.Bounds.X / _scale, -_monitor.Bounds.Y / _scale));
-        AnnotationRenderer.Draw(dc, items);
+        AnnotationRenderer.Draw(dc, items, _redactions!.Update(items, _session!.Annotations.IsDragging));
         dc.Pop();
         dc.Pop();
     }

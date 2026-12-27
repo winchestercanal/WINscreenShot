@@ -58,4 +58,14 @@
   <data name="PinFailed" xml:space="preserve"><value>Não foi possível fixar a captura.</value></data>
   <data name="ColorCopied" xml:space="preserve"><value>{0} copiado</value></data>
   <data name="LensTips" xml:space="preserve"><value>Clique: copiar cor&#10;Ctrl+clique: janela</value></data>
+  <data name="ToolBlur" xml:space="preserve"><value>Desfoque</value></data>
+  <data name="ToolMosaic" xml:space="preserve"><value>Mosaico</value></data>
+  <data name="ToolBar" xml:space="preserve"><value>Tarja sólida</value></data>
+  <data name="ToolEraser" xml:space="preserve"><value>Borracha mágica</value></data>
+  <data name="NoteReversible" xml:space="preserve"><value>Desfoque e mosaico leves podem ser revertidos.&#10;Para senhas e chaves, use a tarja sólida.</value></data>
+  <data name="NoteSafe" xml:space="preserve"><value>A opção segura para senhas e chaves.</value></data>
+  <data name="NoteEraser" xml:space="preserve"><value>Cobre a área com o fundo ao redor.</value></data>
+  <data name="OptionIntensity" xml:space="preserve"><value>Intensidade</value></data>
+  <data name="OptionBrush" xml:space="preserve"><value>Usar pincel em vez de retângulo</value></data>
+  <data name="OptionBrushSize" xml:space="preserve"><value>Largura do pincel</value></data>
 </root>

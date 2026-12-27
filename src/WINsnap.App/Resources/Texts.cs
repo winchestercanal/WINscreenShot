@@ -64,4 +64,14 @@ public static class Texts
     public static string PinFailed => Get();
     public static string ColorCopied => Get();
     public static string LensTips => Get();
+    public static string ToolBlur => Get();
+    public static string ToolMosaic => Get();
+    public static string ToolBar => Get();
+    public static string ToolEraser => Get();
+    public static string NoteReversible => Get();
+    public static string NoteSafe => Get();
+    public static string NoteEraser => Get();
+    public static string OptionIntensity => Get();
+    public static string OptionBrush => Get();
+    public static string OptionBrushSize => Get();
 }

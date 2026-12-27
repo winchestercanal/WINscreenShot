@@ -7,14 +7,14 @@ using WINsnap.Core.Annotations;
 namespace WINsnap.App.Overlay.Toolbar;
 
 /// <summary>Um botão de ferramenta. Kind nulo é o modo de seleção.</summary>
-public sealed partial class ToolItem(ToolKind? kind, string name, Key key, string icon) : ObservableObject
+public sealed partial class ToolItem(ToolKind? kind, string name, Key key, string icon, string? note = null) : ObservableObject
 {
     [ObservableProperty]
     private bool _isActive;
 
     public ToolKind? Kind => kind;
     public Key Key => key;
-    public string Tip => $"{name} ({key})";
+    public string Tip => note is null ? $"{name} ({key})" : $"{name} ({key})\n{note}";
     public string Name => name;
     public Geometry Icon { get; } = Geometry.Parse(icon);
 
@@ -29,5 +29,9 @@ public sealed partial class ToolItem(ToolKind? kind, string name, Key key, strin
         new(ToolKind.Highlighter, Texts.ToolHighlighter, Key.M, "M6,9 L11,2.5 L13.5,4.5 L8.5,11 Z M6,9 L5,12 L8.5,11 M2,14 H14"),
         new(ToolKind.Text, Texts.ToolText, Key.T, "M3,5 V3 H13 V5 M8,3 V13 M6,13 H10"),
         new(ToolKind.Step, Texts.ToolStep, Key.N, "M2,8 A6,6 0 1 1 14,8 A6,6 0 1 1 2,8 Z M6.6,6.4 L8.3,5 V11"),
+        new(ToolKind.Blur, Texts.ToolBlur, Key.D, "M8,2 C8,2 3.5,7 3.5,10 A4.5,4.5 0 0 0 12.5,10 C12.5,7 8,2 8,2 Z", Texts.NoteReversible),
+        new(ToolKind.Mosaic, Texts.ToolMosaic, Key.Q, "M2.5,2.5 H13.5 V13.5 H2.5 Z M8,2.5 V13.5 M2.5,8 H13.5", Texts.NoteReversible),
+        new(ToolKind.Bar, Texts.ToolBar, Key.B, "M2,5 H14 V11 H2 Z M4,7 H12 M4,9 H12", Texts.NoteSafe),
+        new(ToolKind.Eraser, Texts.ToolEraser, Key.X, "M6,13.5 L2.5,10 L9.5,3 L13.5,7 L7,13.5 H13.5 M5.8,6.7 L9.8,10.7", Texts.NoteEraser),
     ];
 }

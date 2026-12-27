@@ -18,6 +18,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
     private readonly OverlaySession _session;
     private readonly Action<OverlayAction> _run;
     private ToolStyle? _style;
+    private ToolKind? _kind;
 
     public ToolbarViewModel(OverlaySession session, Action<OverlayAction> run)
     {
@@ -30,6 +31,9 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     [ObservableProperty] private bool _hasOptions;
     [ObservableProperty] private bool _supportsFill;
+    [ObservableProperty] private bool _supportsColor;
+    [ObservableProperty] private bool _supportsSize;
+    [ObservableProperty] private bool _supportsBrush;
     [ObservableProperty] private double _minSize = 1;
     [ObservableProperty] private double _maxSize = 200;
     [ObservableProperty] private string _sizeTip = "";
@@ -46,6 +50,18 @@ public sealed partial class ToolbarViewModel : ObservableObject
     {
         get => _style?.Fill ?? false;
         set => Restyle(s => s with { Fill = value });
+    }
+
+    public bool Brush
+    {
+        get => _style?.Brush ?? false;
+        set => Restyle(s => s with { Brush = value });
+    }
+
+    public double BrushSize
+    {
+        get => _style?.BrushSize ?? ToolStyle.DefaultBrush;
+        set => Restyle(s => s with { BrushSize = Math.Round(value) });
     }
 
     /// <summary>Cor em hexadecimal; valores inválidos são ignorados.</summary>
@@ -72,16 +88,27 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
         var kind = a.StyleKind;
         HasOptions = kind is not null;
-        if (a.CurrentStyle == _style || kind is not { } k) return;
+        if (kind == _kind && a.CurrentStyle == _style || kind is not { } k) return;
+        _kind = k;
         _style = null; // o Slider ajusta o valor ao trocar os limites; isso não é uma escolha do usuário
         (MinSize, MaxSize) = ToolStyle.SizeRange(k);
         SupportsFill = ToolStyle.SupportsFill(k);
-        SizeTip = k is ToolKind.Text or ToolKind.Step ? Texts.OptionSize : Texts.OptionThickness;
+        SupportsColor = ToolStyle.SupportsColor(k);
+        SupportsSize = ToolStyle.SupportsSize(k);
+        SupportsBrush = k.IsRedaction();
+        SizeTip = k switch
+        {
+            ToolKind.Text or ToolKind.Step => Texts.OptionSize,
+            ToolKind.Blur or ToolKind.Mosaic => Texts.OptionIntensity,
+            _ => Texts.OptionThickness,
+        };
         FillTip = k == ToolKind.Text ? Texts.OptionBackground : Texts.OptionFill;
         _style = a.CurrentStyle!;
         Swatches = [.. ToolStyle.Palette.Select(c => new Swatch(c, AnnotationRenderer.BrushFor(c), c == _style.Color))];
         OnPropertyChanged(nameof(Size));
         OnPropertyChanged(nameof(Fill));
+        OnPropertyChanged(nameof(Brush));
+        OnPropertyChanged(nameof(BrushSize));
         OnPropertyChanged(nameof(Hex));
     }
 

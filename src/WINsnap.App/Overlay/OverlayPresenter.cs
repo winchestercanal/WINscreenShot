@@ -8,6 +8,7 @@ using WINsnap.Core.Diagnostics;
 using WINsnap.Core.Geometry;
 using WINsnap.Core.Overlay;
 using WINsnap.Imaging;
+using WINsnap.Imaging.Redaction;
 
 namespace WINsnap.App.Overlay;
 
@@ -26,9 +27,9 @@ public sealed class OverlayPresenter
     public bool SelectToolByKey(Key key) => _toolbar?.SelectByKey(key) == true;
 
     /// <param name="visible">Chamado assim que a tela congelada aparece, antes da troca de foco.</param>
-    public async Task ShowAsync(OverlaySession session, Action? visible = null)
+    public async Task ShowAsync(OverlaySession session, RedactionLayer redactions, Action? visible = null)
     {
-        await RenderCloakedAsync(session);
+        await RenderCloakedAsync(session, redactions);
         for (int i = 0; i < _active; i++) _windows[i].SetCloaked(false);
         visible?.Invoke();
         var focus = MonitorLayout.At(session.Monitors, session.Cursor);
@@ -36,9 +37,9 @@ public sealed class OverlayPresenter
     }
 
     /// <summary>Renderiza uma vez sem nunca aparecer.</summary>
-    public Task WarmUpAsync(OverlaySession session) => RenderCloakedAsync(session);
+    public Task WarmUpAsync(OverlaySession session, RedactionLayer redactions) => RenderCloakedAsync(session, redactions);
 
-    private async Task RenderCloakedAsync(OverlaySession session)
+    private async Task RenderCloakedAsync(OverlaySession session, RedactionLayer redactions)
     {
         while (_windows.Count < session.Screen.Frames.Count)
         {
@@ -56,7 +57,7 @@ public sealed class OverlayPresenter
         var frames = session.Screen.Frames;
         var images = await Task.WhenAll(frames.Select(f => Task.Run(() => ImageExporter.ToBitmapSource(f.Pixels))));
         long start = Stopwatch.GetTimestamp();
-        for (int i = 0; i < _active; i++) _windows[i].Attach(session, _toolbar!, frames[i], images[i]);
+        for (int i = 0; i < _active; i++) _windows[i].Attach(session, redactions, _toolbar!, frames[i], images[i]);
         double attached = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         await FramePresentedAsync();
         Log.Info($"Janelas preparadas em {attached:0} ms, desenhadas em {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");

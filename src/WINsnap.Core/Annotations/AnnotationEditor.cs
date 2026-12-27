@@ -68,7 +68,14 @@ public sealed class AnnotationEditor
     {
         if (StyleKind is not { } kind) return;
         style = style.Sanitize(kind);
+        bool shapeChanged = style.Brush != CurrentStyle!.Brush;
         _styles[kind] = style;
+        if (shapeChanged)
+        {
+            // Trocar entre retângulo e pincel vale para o próximo objeto; o já desenhado não muda de forma.
+            SelectTool(kind);
+            return;
+        }
         if (Text is { } draft) Text = draft with { Style = style };
         else if (_document.Find(SelectedId) is { } selected)
             _document.Put(Measured(selected with { Style = style }), $"estilo:{selected.Id}");
@@ -138,6 +145,8 @@ public sealed class AnnotationEditor
         var (id, style) = (Guid.NewGuid(), _styles[tool]);
         return tool switch
         {
+            _ when tool.IsRedaction() && style.Brush => new StrokeAnnotation(id, tool, style, scale, [p]),
+            _ when tool.IsRedaction() => new BoxAnnotation(id, tool, style, scale, new(p.X, p.Y, p.X, p.Y)),
             ToolKind.Arrow or ToolKind.Line => new LineAnnotation(id, tool, style, scale, p, p),
             ToolKind.Rectangle or ToolKind.Ellipse => new BoxAnnotation(id, tool, style, scale, new(p.X, p.Y, p.X, p.Y)),
             ToolKind.Pen or ToolKind.Highlighter => new StrokeAnnotation(id, tool, style, scale, [p]),
