@@ -531,10 +531,11 @@ public sealed class CaptureController
     }
 
     /// <summary>As imagens somam dezenas de MB; sem isto o coletor poderia demorar a devolvê-las com o app ocioso.</summary>
-    private static void ReleaseMemory() => Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => Task.Run(() =>
+    private void ReleaseMemory() => Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => Task.Run(() =>
     {
         GC.Collect(2, GCCollectionMode.Aggressive, true, true);
         GC.WaitForPendingFinalizers();
         GC.Collect(2, GCCollectionMode.Aggressive, true, true);
+        _capturer.Trim();
     }));
 }

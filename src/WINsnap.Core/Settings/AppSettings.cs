@@ -75,10 +75,17 @@ public static class AppPaths
     /// <summary>Permite isolar os dados em testes.</summary>
     public const string DataOverrideVariable = "WINSNAP_DATA";
 
-    public static string Data { get; } =
-        Environment.GetEnvironmentVariable(DataOverrideVariable) is { Length: > 0 } custom
-            ? custom
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppInfo.Name);
+    /// <summary>Com esta pasta ao lado do programa, ele é portátil: os dados ficam nela.</summary>
+    public const string PortableFolder = "Dados";
+
+    public static string Data { get; } = Resolve(Environment.GetEnvironmentVariable(DataOverrideVariable), AppContext.BaseDirectory);
+
+    public static string Resolve(string? custom, string programFolder)
+    {
+        if (!string.IsNullOrEmpty(custom)) return custom;
+        string portable = Path.Combine(programFolder, PortableFolder);
+        return Directory.Exists(portable) ? portable : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppInfo.Name);
+    }
 }
 
 public sealed class SettingsStore(string folder)

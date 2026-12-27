@@ -9,6 +9,10 @@
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Pré-compilar esta biblioteca dobra o tamanho dela, e o app usa só uma pequena parte. -->
+    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <ProjectReference Include="..\WINsnap.Core\WINsnap.Core.csproj" />
     <ProjectReference Include="..\WINsnap.Capture\WINsnap.Capture.csproj" />

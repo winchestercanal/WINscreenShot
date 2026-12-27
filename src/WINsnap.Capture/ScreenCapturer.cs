@@ -114,6 +114,13 @@ public sealed class ScreenCapturer : IScreenCapturer, IDisposable
         }
     }
 
+    /// <summary>Devolve ao sistema a memória que o driver guarda para a próxima captura.</summary>
+    public void Trim()
+    {
+        try { _gpu?.Trim(); }
+        catch (Exception e) { Log.Error("Liberação da memória gráfica", e); }
+    }
+
     public void Dispose() => _gpu?.Dispose();
 
     private sealed class Gpu : IDisposable
@@ -167,6 +174,17 @@ public sealed class ScreenCapturer : IScreenCapturer, IDisposable
                 finally { _context.Unmap(staging, 0); }
             }
             return result;
+        }
+
+        public void Trim()
+        {
+            lock (_contextGate)
+            {
+                _context.ClearState();
+                _context.Flush();
+                using var dxgi = _device.QueryInterface<IDXGIDevice3>();
+                dxgi.Trim();
+            }
         }
 
         public void Dispose()

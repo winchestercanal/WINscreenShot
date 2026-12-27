@@ -99,6 +99,20 @@ public class SettingsWindowTests
     }
 
     [Fact]
+    public void Pasta_ao_lado_do_programa_torna_portatil()
+    {
+        string program = Directory.CreateTempSubdirectory("winsnap").FullName;
+        try
+        {
+            Assert.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppPaths.Resolve(null, program));
+            string data = Directory.CreateDirectory(Path.Combine(program, AppPaths.PortableFolder)).FullName;
+            Assert.Equal(data, AppPaths.Resolve(null, program));
+            Assert.Equal("x", AppPaths.Resolve("x", program));
+        }
+        finally { Directory.Delete(program, true); }
+    }
+
+    [Fact]
     public void Webp_guarda_os_pixels_exatos_e_mais_nada()
     {
         var image = new PixelBuffer(97, 61);

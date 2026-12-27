@@ -2,7 +2,7 @@
 
 Captura de tela para Windows 11 com edição no local. O nome do produto fica em `src/WINsnap.Core/AppInfo.cs`.
 
-**Estado:** Fase 6 de 7 (captura, barra no local, anotações, fixar na tela, copiar a cor de um pixel, desfoque, mosaico, tarja, borracha mágica, zoom, leitura de texto, ocultação automática de dados sensíveis e tradução).
+**Estado:** Fase 7 de 7 (captura, barra no local, anotações, fixar na tela, copiar a cor de um pixel, desfoque, mosaico, tarja, borracha mágica, zoom, leitura de texto, ocultação automática de dados sensíveis, tradução, configurações, versão portátil e instalador).
 
 ## Compilar, testar e executar
 
@@ -15,6 +15,22 @@ dotnet run --project tests/WINsnap.Tests
 ```
 
 `RealScreenTests` captura os monitores reais para comparar os dois métodos de captura; nenhuma imagem é gravada.
+
+## Gerar a versão portátil e o instalador
+
+```powershell
+pwsh publicar\publicar.ps1
+```
+
+Os arquivos saem em `artifacts`. Já incluem o .NET, então quem recebe não instala mais nada. O instalador exige o [Inno Setup 6](https://jrsoftware.org/isinfo.php) neste PC; sem ele, só a versão portátil é gerada.
+
+- **Instalador:** instala para o usuário atual, sem pedir administrador. Desinstalar mantém as configurações em `%APPDATA%\WINsnap`.
+- **Portátil:** guarda tudo na pasta `Dados`, ao lado do programa. A chave do DeepL é criptografada para a sua conta neste PC, então em outro computador é preciso colá-la de novo.
+- Os dois não têm assinatura digital, e o Windows pode avisar que o aplicativo não é reconhecido.
+
+## Configurações
+
+"Configurações…", no menu da bandeja, reúne tema, atalhos, pasta, nome e formato dos arquivos (PNG, JPG ou WebP sem perda), o que fazer ao concluir, dados sensíveis, idiomas da leitura e tradução. Nada muda até **Salvar**.
 
 ## Teclas no overlay
 
@@ -55,17 +71,17 @@ A imagem copiada, salva ou fixada é achatada e não guarda o original.
 - **H** procura na área e oculta na hora: e-mail, telefone, CPF e CNPJ (com dígitos conferidos), CEP, endereço (rua com número, ou o campo abaixo de um rótulo "Endereço"), cartão (Luhn), chave Pix aleatória, IPv4 e IPv6, MAC, chave de produto, senhas e tokens comuns, e o nome de usuário em caminhos.
 - Na revisão, o X remove uma ocultação, um clique oculta uma palavra e um arrasto oculta uma área. O painel liga e desliga categorias e troca o estilo e a cor da tarja. Esc sai da revisão e mantém tudo oculto.
 - Copiar ou salvar antes do fim da busca espera ela terminar. Se ela falhar, a captura não sai sem aviso.
-- "Dados sensíveis…", no menu da bandeja, guarda categorias desligadas, termos sempre ocultos e expressões regulares. Termos e expressões ficam em texto simples em `settings.json`.
+- A página "Dados sensíveis" das configurações guarda categorias desligadas, termos sempre ocultos e expressões regulares. Termos e expressões ficam em texto simples em `settings.json`.
 - Dois motores locais leem a imagem: o do Windows mostra o primeiro resultado e o PP-OCRv5 (PaddleOCR) completa. Em 552 amostras com fundo liso, letras de 12 a 20 px e três fontes, o do Windows sozinho permitiu achar 71% dos dados, e os dois juntos, 99,8%. Telas reais podem ter resultado pior: confira antes de compartilhar.
 
 ## Ler texto
 
-- **Ctrl+Alt+T** (alterável no menu da bandeja): selecione uma área e o texto dela vai direto para a área de transferência.
+- **Ctrl+Alt+T** (alterável nas configurações): selecione uma área e o texto dela vai direto para a área de transferência.
 - O reconhecimento usa o OCR do Windows (`Windows.Media.Ocr`) e roda no próprio PC. O motor fica atrás de `IOcrEngine`.
 - A imagem é ampliada até 2,5 vezes antes da leitura. Com letras de 12 px isso baixou o erro de 18% para 5% nos testes.
 - Áreas ocultadas são lidas já ocultas.
 - Limites do motor: às vezes ele junta palavras vizinhas e troca caracteres parecidos (`l` e `1`, `U` e `lJ`), mais em fontes de código.
-- Idiomas ausentes podem ser instalados em "Idiomas do reconhecimento de texto", no menu da bandeja. Quem baixa é o Windows Update.
+- Idiomas ausentes podem ser instalados na página "Leitura de texto" das configurações. Quem baixa é o Windows Update.
 
 ## Traduzir
 
@@ -87,11 +103,12 @@ A imagem copiada, salva ou fixada é achatada e não guarda o original.
 - `WINsnap.Imaging`: desenho das anotações, efeitos de ocultação, codificação dos arquivos e da área de transferência.
 - `WINsnap.Ocr`: leitura de texto com o motor do Windows e com o PP-OCRv5.
 - `WINsnap.Translation`: DeepL, Ollama e a criptografia da chave, atrás de `ITranslator`.
-- `WINsnap.App`: bandeja, atalho, overlay, barra, janela fixada e textos (`Resources/Texts.resx`).
+- `WINsnap.App`: bandeja, atalho, overlay, barra, janela fixada, configurações e textos (`Resources/Texts.resx`).
+- `publicar`: versão portátil, instalador e a lista de licenças que acompanha os dois.
 
 ## Dados locais
 
-Configurações e log técnico ficam em `%APPDATA%\WINsnap`. O log guarda tempos e tipos de erro, nunca o conteúdo da tela nem o texto lido. A variável `WINSNAP_DATA` troca essa pasta. O app só acessa a rede para traduzir ou testar o tradutor, quando você pede.
+Configurações e log técnico ficam em `%APPDATA%\WINsnap`, ou na pasta `Dados` da versão portátil. O log guarda tempos e tipos de erro, nunca o conteúdo da tela nem o texto lido. A variável `WINSNAP_DATA` troca essa pasta. O app só acessa a rede para traduzir ou testar o tradutor, quando você pede.
 
 O ONNX Runtime oficial registra eventos de uso no Windows (ETW). O app desliga esses eventos, mas a documentação dele avisa que um evento mínimo de inicialização pode ser registrado antes disso. Pelo código do app, nenhuma imagem ou texto é enviado.
 
@@ -101,9 +118,12 @@ O ONNX Runtime oficial registra eventos de uso no Windows (ETW). O app desliga e
 |---|---|---|
 | Vortice.Direct3D11 | MIT | Ler os quadros capturados |
 | CommunityToolkit.Mvvm | MIT | MVVM |
-| OpenCvSharp4 e runtime.win.slim | Apache-2.0 | Desfoque e borracha mágica |
+| OpenCvSharp4 e runtime.win.slim | Apache-2.0 | Desfoque, borracha mágica e arquivos WebP |
 | RapidOcrNet, com os modelos PP-OCRv5 | Apache-2.0 | Segunda leitura na busca de dados sensíveis |
 | Microsoft.ML.OnnxRuntime | MIT | Executar os modelos (eventos de uso desligados) |
 | SkiaSharp | MIT | Usado pelo RapidOcrNet |
 | Clipper2 | BSL-1.0 | Usado pelo RapidOcrNet |
+| .NET e WPF | MIT | Incluídos no pacote publicado |
+| Microsoft.Windows.SDK.NET.Ref | Termos do Windows SDK | Acesso às APIs do Windows, incluído no pacote |
+| Inno Setup | Licença própria, gratuita | Somente gerar o instalador |
 | xunit.v3 | Apache-2.0 | Somente testes |
