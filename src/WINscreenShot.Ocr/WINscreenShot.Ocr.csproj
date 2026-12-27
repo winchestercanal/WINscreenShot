@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- Os modelos vêm nos alvos de build do pacote; sem isto eles não chegam à pasta do app. -->
+    <PackageReference Include="RapidOcrNet" Version="4.2.0" PrivateAssets="contentfiles;analyzers" />
+    <ProjectReference Include="..\WINscreenShot.Core\WINscreenShot.Core.csproj" />
+    <ProjectReference Include="..\WINscreenShot.Imaging\WINscreenShot.Imaging.csproj" />
+  </ItemGroup>
+</Project>

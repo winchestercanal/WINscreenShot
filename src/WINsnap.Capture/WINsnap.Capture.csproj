@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
-    <ProjectReference Include="..\WINsnap.Core\WINsnap.Core.csproj" />
-  </ItemGroup>
-</Project>

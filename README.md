@@ -1,6 +1,6 @@
-# WINsnap
+# WINscreenShot
 
-Captura de tela para Windows 11 com edição no local. Criado pelo [Canal WINchester](https://www.youtube.com/@winchestercanal). O nome do produto e o link do canal ficam em `src/WINsnap.Core/AppInfo.cs`.
+Captura de tela para Windows 11 com edição no local. Criado pelo [Canal WINchester](https://www.youtube.com/@winchestercanal). O nome do produto e o link do canal ficam em `src/WINscreenShot.Core/AppInfo.cs`.
 
 **Estado:** Fase 7 de 7 (captura, barra no local, anotações, fixar na tela, copiar a cor de um pixel, desfoque, mosaico, tarja, borracha mágica, zoom, leitura de texto, ocultação automática de dados sensíveis, tradução, configurações, versão portátil e instalador).
 
@@ -9,9 +9,9 @@ Captura de tela para Windows 11 com edição no local. Criado pelo [Canal WINche
 Requer Windows 11 e o SDK do .NET 10.
 
 ```powershell
-dotnet build WINsnap.sln -c Release
-dotnet run --project tests/WINsnap.Tests
-.\src\WINsnap.App\bin\Release\net10.0-windows10.0.26100.0\WINsnap.exe
+dotnet build WINscreenShot.sln -c Release
+dotnet run --project tests/WINscreenShot.Tests
+.\src\WINscreenShot.App\bin\Release\net10.0-windows10.0.26100.0\WINscreenShot.exe
 ```
 
 `RealScreenTests` captura os monitores reais para comparar os dois métodos de captura; nenhuma imagem é gravada.
@@ -24,7 +24,7 @@ pwsh publicar\publicar.ps1
 
 Os arquivos saem em `artifacts`. Já incluem o .NET, então quem recebe não instala mais nada. O instalador exige o [Inno Setup 6](https://jrsoftware.org/isinfo.php) neste PC; sem ele, só a versão portátil é gerada.
 
-- **Instalador:** instala para o usuário atual, sem pedir administrador. Desinstalar mantém as configurações em `%APPDATA%\WINsnap`.
+- **Instalador:** instala para o usuário atual, sem pedir administrador. Desinstalar mantém as configurações em `%APPDATA%\WINscreenShot`.
 - **Portátil:** guarda tudo na pasta `Dados`, ao lado do programa. A chave do DeepL é criptografada para a sua conta neste PC, então em outro computador é preciso colá-la de novo.
 - Os dois não têm assinatura digital, e o Windows pode avisar que o aplicativo não é reconhecido.
 
@@ -98,17 +98,17 @@ A imagem copiada, salva ou fixada é achatada e não guarda o original.
 
 ## Estrutura
 
-- `WINsnap.Core`: geometria, sessão do overlay, anotações, imagem, configurações. Sem interface gráfica.
-- `WINsnap.Capture`: Windows.Graphics.Capture, GDI de reserva, HDR, monitores e janelas.
-- `WINsnap.Imaging`: desenho das anotações, efeitos de ocultação, codificação dos arquivos e da área de transferência.
-- `WINsnap.Ocr`: leitura de texto com o motor do Windows e com o PP-OCRv5.
-- `WINsnap.Translation`: DeepL, Ollama e a criptografia da chave, atrás de `ITranslator`.
-- `WINsnap.App`: bandeja, atalho, overlay, barra, janela fixada, configurações e textos (`Resources/Texts.resx`).
+- `WINscreenShot.Core`: geometria, sessão do overlay, anotações, imagem, configurações. Sem interface gráfica.
+- `WINscreenShot.Capture`: Windows.Graphics.Capture, GDI de reserva, HDR, monitores e janelas.
+- `WINscreenShot.Imaging`: desenho das anotações, efeitos de ocultação, codificação dos arquivos e da área de transferência.
+- `WINscreenShot.Ocr`: leitura de texto com o motor do Windows e com o PP-OCRv5.
+- `WINscreenShot.Translation`: DeepL, Ollama e a criptografia da chave, atrás de `ITranslator`.
+- `WINscreenShot.App`: bandeja, atalho, overlay, barra, janela fixada, configurações e textos (`Resources/Texts.resx`).
 - `publicar`: versão portátil, instalador e a lista de licenças que acompanha os dois.
 
 ## Dados locais
 
-Configurações e log técnico ficam em `%APPDATA%\WINsnap`, ou na pasta `Dados` da versão portátil. O log guarda tempos e tipos de erro, nunca o conteúdo da tela nem o texto lido. A variável `WINSNAP_DATA` troca essa pasta. O app só acessa a rede para traduzir ou testar o tradutor, quando você pede.
+Configurações e log técnico ficam em `%APPDATA%\WINscreenShot`, ou na pasta `Dados` da versão portátil. O log guarda tempos e tipos de erro, nunca o conteúdo da tela nem o texto lido. A variável `WINSCREENSHOT_DATA` troca essa pasta. O app só acessa a rede para traduzir ou testar o tradutor, quando você pede.
 
 O ONNX Runtime oficial registra eventos de uso no Windows (ETW). O app desliga esses eventos, mas a documentação dele avisa que um evento mínimo de inicialização pode ser registrado antes disso. Pelo código do app, nenhuma imagem ou texto é enviado.
 

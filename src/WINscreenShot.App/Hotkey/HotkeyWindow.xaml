@@ -1,0 +1,25 @@
+<Window x:Class="WINscreenShot.App.Hotkey.HotkeyWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="clr-namespace:WINscreenShot.App.Resources"
+        Width="440" SizeToContent="Height"
+        ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible" />
+    </Window.Resources>
+    <StackPanel Margin="24,16,24,24">
+        <TextBlock Text="{x:Static r:Texts.HotkeyInstruction}" TextWrapping="Wrap" />
+        <Border Margin="0,16,0,0" Padding="16,12" CornerRadius="6" BorderThickness="1"
+                BorderBrush="{DynamicResource {x:Static SystemColors.AccentColorBrushKey}}">
+            <TextBlock Text="{Binding GestureText}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
+        </Border>
+        <TextBlock Margin="0,12,0,0" Text="{Binding Message}" TextWrapping="Wrap"
+                   Visibility="{Binding HasMessage, Converter={StaticResource Visible}}" />
+        <Button Margin="0,12,0,0" Content="{x:Static r:Texts.OpenKeyboardSettings}" Command="{Binding OpenSettingsCommand}" Focusable="False"
+                Visibility="{Binding ShowSettingsButton, Converter={StaticResource Visible}}" />
+        <StackPanel Margin="0,24,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button MinWidth="96" Content="{x:Static r:Texts.Save}" Command="{Binding SaveCommand}" Focusable="False" Style="{DynamicResource AccentButtonStyle}" />
+            <Button MinWidth="96" Margin="8,0,0,0" Content="{x:Static r:Texts.Cancel}" Click="OnCancel" Focusable="False" />
+        </StackPanel>
+    </StackPanel>
+</Window>

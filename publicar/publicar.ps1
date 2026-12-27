@@ -4,8 +4,8 @@ $ErrorActionPreference = 'Stop'
 $raiz = Split-Path $PSScriptRoot
 $saida = Join-Path $raiz 'artifacts'
 $versao = ([xml](Get-Content "$raiz/Directory.Build.props")).Project.PropertyGroup.Version
-$nome = [regex]::Match((Get-Content "$raiz/src/WINsnap.Core/AppInfo.cs" -Raw), 'Name = "([^"]+)"').Groups[1].Value
-$info = Get-Content "$raiz/src/WINsnap.Core/AppInfo.cs" -Raw
+$nome = [regex]::Match((Get-Content "$raiz/src/WINscreenShot.Core/AppInfo.cs" -Raw), 'Name = "([^"]+)"').Groups[1].Value
+$info = Get-Content "$raiz/src/WINscreenShot.Core/AppInfo.cs" -Raw
 $autor = [regex]::Match($info, 'Author = "([^"]+)"').Groups[1].Value
 $canal = [regex]::Match($info, 'Channel = "([^"]+)"').Groups[1].Value
 $app = Join-Path $saida $nome
@@ -14,10 +14,10 @@ $app = Join-Path $saida $nome
 $zip = "$saida/$nome-$versao-portatil.zip"
 foreach ($antigo in $app, $zip) { if (Test-Path $antigo) { Remove-Item $antigo -Recurse -Force } }
 
-dotnet publish "$raiz/src/WINsnap.App" -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -p:DebugType=none -o $app
+dotnet publish "$raiz/src/WINscreenShot.App" -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -p:DebugType=none -o $app
 if ($LASTEXITCODE) { throw 'A publicação falhou.' }
 Remove-Item "$app/*.lib" # só servem para compilar
-& "$PSScriptRoot/licencas.ps1" -Destino "$app/LICENCAS.txt" -Assets "$raiz/src/WINsnap.App/obj/project.assets.json"
+& "$PSScriptRoot/licencas.ps1" -Destino "$app/LICENCAS.txt" -Assets "$raiz/src/WINscreenShot.App/obj/project.assets.json"
 
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($iscc) {

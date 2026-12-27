@@ -1,0 +1,31 @@
+<UserControl x:Class="WINscreenShot.App.OcrLanguages.OcrLanguagesView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="clr-namespace:WINscreenShot.App.Resources"
+        xmlns:l="clr-namespace:WINscreenShot.App.OcrLanguages">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible" />
+    </UserControl.Resources>
+    <StackPanel>
+        <ItemsControl ItemsSource="{Binding Languages}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type l:OcrLanguageItem}">
+                    <Grid Margin="0,6" Height="36">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding Status}" VerticalAlignment="Center" />
+                        <Button Grid.Column="2" Margin="12,0,0,0" Content="{x:Static r:Texts.OcrInstall}"
+                                Visibility="{Binding CanInstall, Converter={StaticResource Visible}}"
+                                Command="{Binding DataContext.InstallCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                CommandParameter="{Binding}" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Margin="0,12,0,0" Text="{Binding Message}" TextWrapping="Wrap" Opacity="0.75" />
+    </StackPanel>
+</UserControl>

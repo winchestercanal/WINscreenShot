@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
+    <ProjectReference Include="..\WINscreenShot.Core\WINscreenShot.Core.csproj" />
+  </ItemGroup>
+</Project>

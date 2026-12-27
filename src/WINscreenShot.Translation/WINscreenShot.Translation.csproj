@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- ProtectedData (DPAPI) faz parte do runtime de desktop. -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+    <ProjectReference Include="..\WINscreenShot.Core\WINscreenShot.Core.csproj" />
+  </ItemGroup>
+</Project>
