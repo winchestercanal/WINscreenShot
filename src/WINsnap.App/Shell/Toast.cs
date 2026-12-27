@@ -4,7 +4,6 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
-using WINsnap.App.Resources;
 using WINsnap.Core.Geometry;
 using WINsnap.Core.Imaging;
 using static WINsnap.App.NativeMethods;
@@ -12,13 +11,13 @@ using static WINsnap.App.NativeMethods;
 namespace WINsnap.App.Shell;
 
 /// <summary>Aviso rápido ao lado do mouse; não rouba o foco e some sozinho.</summary>
-public static class ColorToast
+public static class Toast
 {
     private static readonly TimeSpan Duration = TimeSpan.FromSeconds(1.4), RaiseDelay = TimeSpan.FromMilliseconds(80);
 
-    public static void Show(PixelColor color, PixelPoint cursor, MonitorInfo monitor)
+    public static void Show(string text, PixelColor? color, PixelPoint cursor, MonitorInfo monitor)
     {
-        var body = Body(color);
+        var body = Body(text, color);
         var popup = new Popup { AllowsTransparency = true, Placement = PlacementMode.AbsolutePoint, StaysOpen = true, IsHitTestVisible = false, Child = body };
         popup.IsOpen = true;
         nint handle = ((HwndSource)PresentationSource.FromVisual(body)).Handle;
@@ -42,7 +41,7 @@ public static class ColorToast
         timer.Start();
     }
 
-    private static Border Body(PixelColor color) => new()
+    private static Border Body(string text, PixelColor? color) => new()
     {
         Background = new SolidColorBrush(Color.FromRgb(32, 32, 32)),
         BorderBrush = new SolidColorBrush(Color.FromRgb(90, 90, 90)),
@@ -54,8 +53,8 @@ public static class ColorToast
             Orientation = Orientation.Horizontal,
             Children =
             {
-                new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), BorderBrush = Brushes.White, Background = new SolidColorBrush(Color.FromRgb(color.R, color.G, color.B)) },
-                new TextBlock { Text = string.Format(Texts.ColorCopied, color), Foreground = Brushes.White, FontSize = 13, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center },
+                new Border { Visibility = color is null ? Visibility.Collapsed : Visibility.Visible, Width = 18, Height = 18, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), BorderBrush = Brushes.White, Background = new SolidColorBrush(Color.FromRgb(color?.R ?? 0, color?.G ?? 0, color?.B ?? 0)) },
+                new TextBlock { Text = text, Foreground = Brushes.White, FontSize = 13, Margin = new Thickness(color is null ? 2 : 8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center },
             },
         },
     };

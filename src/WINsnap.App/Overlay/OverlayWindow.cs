@@ -24,6 +24,8 @@ public sealed class OverlayWindow : Window
     private double _scale = 1;
     private readonly nint _handle;
     private OverlaySession? _session;
+    private bool _panning;
+    private int _wheel;
 
     public OverlayWindow()
     {
@@ -70,6 +72,7 @@ public sealed class OverlayWindow : Window
     {
         if (_session is not null) _session.Changed -= OnSessionChanged;
         _session = null;
+        _panning = false;
         _image.Source = null;
         _layer.Detach();
         _text.Attach(null);
@@ -102,15 +105,46 @@ public sealed class OverlayWindow : Window
     {
         if (_session is null) return;
         LeaveTextBox();
+        _panning = false;
         CaptureMouse();
         _session.PointerDown(MessagePosition, e.ClickCount == 2, Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
     }
 
-    protected override void OnMouseMove(MouseEventArgs e) => _session?.PointerMove(MessagePosition, Constrain);
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        if (_panning) _session?.PanTo(MessagePosition);
+        else _session?.PointerMove(MessagePosition, Constrain);
+    }
+
+    /// <summary>O botão do meio arrasta a imagem ampliada.</summary>
+    protected override void OnMouseDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.ChangedButton != MouseButton.Middle || IsMouseCaptured || _session is not { View.IsZoomed: true } session) return;
+        _panning = CaptureMouse();
+        session.BeginPan(MessagePosition);
+    }
+
+    protected override void OnMouseUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.ChangedButton != MouseButton.Middle || !_panning) return;
+        _panning = false;
+        ReleaseMouseCapture();
+    }
+
+    protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        _wheel += e.Delta; // mouses de alta resolução mandam frações de um passo
+        int steps = _wheel / Mouse.MouseWheelDeltaForOneLine;
+        _wheel -= steps * Mouse.MouseWheelDeltaForOneLine;
+        if (steps != 0) _session?.Zoom(MessagePosition, steps);
+    }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
-        if (!IsMouseCaptured) return;
+        if (!IsMouseCaptured || _panning) return;
         ReleaseMouseCapture();
         _session?.PointerUp(MessagePosition, Constrain);
     }
@@ -146,9 +180,11 @@ public sealed class OverlayWindow : Window
     private void OnSessionChanged()
     {
         if (_session is null) return;
+        var view = _session.View.For(Monitor!, _scale);
+        ApplyZoom(view);
         _layer.Refresh();
-        PlaceToolbar(_session);
-        _text.Sync(Monitor!, _scale);
+        PlaceToolbar(_session, view);
+        _text.Sync(Monitor!, view);
         Cursor = _session.CursorShape switch
         {
             CursorShape.Text => Cursors.IBeam,
@@ -161,15 +197,21 @@ public sealed class OverlayWindow : Window
         };
     }
 
-    private void PlaceToolbar(OverlaySession session)
+    private void PlaceToolbar(OverlaySession session, MonitorInfo view)
     {
         bool visible = session.ShowToolbar && session.ToolbarMonitor == Monitor;
         _toolbar.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         if (!visible) return;
         var selection = session.Selection!.Value.Intersect(Monitor!.Bounds);
-        var view = Monitor with { Scale = _scale };
         _toolbar.Place(view.ToDip(selection.IsEmpty ? session.Selection.Value : selection),
-            Monitor.Bounds.Width / _scale, Monitor.Bounds.Height / _scale, session.Annotations.StyleKind is not null);
+            Monitor.Bounds.Width / _scale, Monitor.Bounds.Height / _scale, session.TextMode || session.Annotations.StyleKind is not null);
+    }
+
+    private void ApplyZoom(MonitorInfo view)
+    {
+        double zoom = _scale / view.Scale;
+        var matrix = zoom == 1 ? Matrix.Identity : new Matrix(zoom, 0, 0, zoom, (Monitor!.Bounds.X - view.Bounds.X) / view.Scale, (Monitor.Bounds.Y - view.Bounds.Y) / view.Scale);
+        if (_image.RenderTransform.Value != matrix) _image.RenderTransform = new MatrixTransform(matrix);
     }
 
     private void Place()

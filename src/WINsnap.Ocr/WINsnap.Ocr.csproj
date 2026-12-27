@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\WINsnap.Core\WINsnap.Core.csproj" />
+    <ProjectReference Include="..\WINsnap.Imaging\WINsnap.Imaging.csproj" />
+  </ItemGroup>
+</Project>

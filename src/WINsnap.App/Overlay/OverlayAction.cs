@@ -1,3 +1,3 @@
 namespace WINsnap.App.Overlay;
 
-public enum OverlayAction { Copy, Save, SaveAs, Pin, Cancel }
+public enum OverlayAction { Copy, CopyText, Save, SaveAs, Pin, Cancel }

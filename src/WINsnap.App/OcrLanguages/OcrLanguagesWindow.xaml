@@ -1,0 +1,33 @@
+<Window x:Class="WINsnap.App.OcrLanguages.OcrLanguagesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="clr-namespace:WINsnap.App.Resources"
+        xmlns:l="clr-namespace:WINsnap.App.OcrLanguages"
+        Title="{x:Static r:Texts.OcrLanguagesTitle}" Width="460" SizeToContent="Height"
+        ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible" />
+    </Window.Resources>
+    <StackPanel Margin="24,16,24,24">
+        <ItemsControl ItemsSource="{Binding Languages}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type l:OcrLanguageItem}">
+                    <Grid Margin="0,6" Height="36">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding Status}" VerticalAlignment="Center" />
+                        <Button Grid.Column="2" Margin="12,0,0,0" Content="{x:Static r:Texts.OcrInstall}"
+                                Visibility="{Binding CanInstall, Converter={StaticResource Visible}}"
+                                Command="{Binding DataContext.InstallCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                CommandParameter="{Binding}" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Margin="0,12,0,0" Text="{Binding Message}" TextWrapping="Wrap" />
+    </StackPanel>
+</Window>

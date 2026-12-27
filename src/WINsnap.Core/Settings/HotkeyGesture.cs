@@ -9,6 +9,7 @@ public readonly record struct HotkeyGesture(HotkeyModifiers Modifiers, int Virtu
     public const int PrintScreenKey = 0x2C;
 
     public static readonly HotkeyGesture DefaultCapture = new(HotkeyModifiers.Ctrl | HotkeyModifiers.Shift, 'S');
+    public static readonly HotkeyGesture DefaultText = new(HotkeyModifiers.Ctrl | HotkeyModifiers.Alt, 'T');
 
     public bool IsPrintScreen => VirtualKey == PrintScreenKey;
 

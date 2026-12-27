@@ -144,7 +144,25 @@
             </StackPanel>
         </Border>
         <Border x:Name="Options" Grid.Row="2" Style="{StaticResource Panel}">
-            <StackPanel Orientation="Horizontal" Height="32">
+            <Grid Height="32">
+            <StackPanel Orientation="Horizontal">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ShowStyles}" Value="False">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Text="{Binding TextStatus}" VerticalAlignment="Center" Margin="10,0" />
+                <Button Style="{StaticResource BarButton}" Width="NaN" AutomationProperties.Name="{Binding CopyTextLabel}" IsEnabled="{Binding CanCopyText}"
+                        Command="{Binding RunCommand}" CommandParameter="{x:Static o:OverlayAction.CopyText}">
+                    <TextBlock Text="{Binding CopyTextLabel}" Margin="10,0" Foreground="{DynamicResource BarAccent}" />
+                </Button>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Visibility="{Binding ShowStyles, Converter={StaticResource Visible}}">
                 <StackPanel Orientation="Horizontal" Visibility="{Binding SupportsColor, Converter={StaticResource Visible}}">
                 <ItemsControl ItemsSource="{Binding Swatches}" Focusable="False" Margin="4,0,0,0" VerticalAlignment="Center">
                     <ItemsControl.ItemsPanel>
@@ -223,6 +241,7 @@
                     </Border>
                 </ToggleButton>
             </StackPanel>
+            </Grid>
         </Border>
     </Grid>
 </UserControl>

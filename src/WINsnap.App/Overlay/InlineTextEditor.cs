@@ -43,8 +43,10 @@ public sealed class InlineTextEditor : TextBox
         if (session is null) Visibility = Visibility.Collapsed;
     }
 
-    public void Sync(MonitorInfo monitor, double scale)
+    /// <param name="view">O monitor visto com o zoom atual.</param>
+    public void Sync(MonitorInfo monitor, MonitorInfo view)
     {
+        double scale = view.Scale;
         if (_session?.Annotations.Text is not { } draft
             || MonitorLayout.At(_session.Monitors, new((int)draft.Position.X, (int)draft.Position.Y)) != monitor)
         {
@@ -57,8 +59,8 @@ public sealed class InlineTextEditor : TextBox
         Foreground = CaretBrush = AnnotationRenderer.BrushFor(draft.Style.Fill ? draft.Style.ContrastColor : draft.Style.Color);
         Padding = new Thickness(padding / scale - InnerMargin, padding / scale, padding / scale - InnerMargin, padding / scale);
         SetValue(ScrollViewer.PaddingProperty, Padding);
-        Canvas.SetLeft(this, (draft.Position.X - monitor.Bounds.X) / scale);
-        Canvas.SetTop(this, (draft.Position.Y - monitor.Bounds.Y) / scale);
+        Canvas.SetLeft(this, (draft.Position.X - view.Bounds.X) / scale);
+        Canvas.SetTop(this, (draft.Position.Y - view.Bounds.Y) / scale);
         if (Visibility == Visibility.Visible) return;
 
         _syncing = true;

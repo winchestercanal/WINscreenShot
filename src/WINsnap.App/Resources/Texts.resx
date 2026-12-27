@@ -69,4 +69,29 @@
   <data name="OptionBrush" xml:space="preserve"><value>Usar pincel em vez de retângulo</value></data>
   <data name="OptionBrushSize" xml:space="preserve"><value>Largura do pincel</value></data>
   <data name="NoteHighlighter" xml:space="preserve"><value>Traço reto. Segure Shift para desenhar livre.</value></data>
+  <data name="MenuCaptureText" xml:space="preserve"><value>Copiar texto da tela</value></data>
+  <data name="MenuChangeTextHotkey" xml:space="preserve"><value>Alterar atalho de texto…</value></data>
+  <data name="MenuOcrLanguages" xml:space="preserve"><value>Idiomas do reconhecimento de texto…</value></data>
+  <data name="TextHotkeyTitle" xml:space="preserve"><value>Atalho para copiar texto</value></data>
+  <data name="LensTextTips" xml:space="preserve"><value>Arraste: copiar o texto&#10;Clique: janela inteira</value></data>
+  <data name="ToolReadText" xml:space="preserve"><value>Selecionar texto da imagem</value></data>
+  <data name="NoteReadText" xml:space="preserve"><value>Arraste sobre as palavras e use Ctrl+C.</value></data>
+  <data name="TextReading" xml:space="preserve"><value>Lendo o texto…</value></data>
+  <data name="TextNone" xml:space="preserve"><value>Nenhum texto encontrado</value></data>
+  <data name="TextWords" xml:space="preserve"><value>Palavras encontradas: {0}</value></data>
+  <data name="CopyAllText" xml:space="preserve"><value>Copiar todo o texto</value></data>
+  <data name="CopySelectedText" xml:space="preserve"><value>Copiar seleção</value></data>
+  <data name="TextCopied" xml:space="preserve"><value>Texto copiado</value></data>
+  <data name="OcrFailed" xml:space="preserve"><value>Não foi possível ler o texto. A captura continua disponível.</value></data>
+  <data name="OcrMissing" xml:space="preserve"><value>O Windows não tem nenhum idioma de reconhecimento de texto instalado. Abra "Idiomas do reconhecimento de texto" no menu da bandeja.</value></data>
+  <data name="OcrLanguagesTitle" xml:space="preserve"><value>Idiomas do reconhecimento de texto</value></data>
+  <data name="OcrLanguagesNote" xml:space="preserve"><value>Ter os dois idiomas ajuda a ler textos em português e em inglês. O download é feito pelo Windows Update e pede permissão de administrador.</value></data>
+  <data name="OcrInstalled" xml:space="preserve"><value>Instalado</value></data>
+  <data name="OcrNotInstalled" xml:space="preserve"><value>Não instalado</value></data>
+  <data name="OcrInstall" xml:space="preserve"><value>Instalar</value></data>
+  <data name="OcrInstallStarted" xml:space="preserve"><value>O Windows está instalando o idioma em outra janela. Pode levar alguns minutos. Ao terminar, volte aqui para conferir.</value></data>
+  <data name="OcrInstallDone" xml:space="preserve"><value>Pronto. Pressione Enter para fechar</value></data>
+  <data name="OcrInstallFailed" xml:space="preserve"><value>A instalação não foi iniciada.</value></data>
+  <data name="LanguagePortuguese" xml:space="preserve"><value>Português (Brasil)</value></data>
+  <data name="LanguageEnglish" xml:space="preserve"><value>Inglês (Estados Unidos)</value></data>
 </root>

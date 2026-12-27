@@ -6,6 +6,7 @@ using System.Windows.Media.Imaging;
 using WINsnap.App.Resources;
 using WINsnap.Core.Annotations;
 using WINsnap.Core.Geometry;
+using WINsnap.Core.Ocr;
 using WINsnap.Core.Overlay;
 using WINsnap.Imaging;
 using WINsnap.Imaging.Redaction;
@@ -22,6 +23,7 @@ public sealed class OverlayLayer : FrameworkElement
     private static readonly Brush Panel = Frozen(Color.FromArgb(235, 32, 32, 32));
     private static readonly Brush ErrorPanel = Frozen(Color.FromArgb(245, 153, 27, 27));
     private static readonly Brush TipBrush = Frozen(Color.FromRgb(190, 190, 190));
+    private static readonly Brush TextHint = Frozen(Color.FromArgb(38, 0, 120, 215));
     private static readonly Pen PanelBorder = FrozenPen(Color.FromArgb(90, 255, 255, 255), 1);
     private static readonly Pen LensMark = FrozenPen(Colors.White, 1);
     private static readonly Pen LensMarkShadow = FrozenPen(Colors.Black, 3);
@@ -37,7 +39,8 @@ public sealed class OverlayLayer : FrameworkElement
 
     /// <summary>Só o que afeta este monitor; evita redesenhar os outros a cada movimento do mouse.</summary>
     private readonly record struct ViewState(PixelRect? Highlight, PixelRect? Selection, PixelPoint? Cursor, string? Size, bool Editing, string? Error,
-        ImmutableList<Annotation>? Annotations, Annotation? Selected);
+        ImmutableList<Annotation>? Annotations, Annotation? Selected,
+        MonitorInfo View, TextSelection? Text, (int, int)? TextSpan);
 
     public OverlayLayer()
     {
@@ -78,16 +81,17 @@ public sealed class OverlayLayer : FrameworkElement
         var selection = Local(s.Selection);
         return new(Local(s.Hover), selection,
             s.ShowMagnifier && MonitorLayout.At(s.Monitors, s.Cursor) == _monitor ? s.Cursor : null,
-            selection is { } r && MonitorLayout.At(s.Monitors, new(r.X, r.Y)) == _monitor ? $"{r.Width} × {r.Height}" : null,
-            s.IsEditing, s.Error, selection is null ? null : s.Annotations.Visible, s.Annotations.Text is null ? s.Annotations.Selected : null);
+            selection is { } r && MonitorLayout.At(s.Monitors, new(r.X, r.Y)) == _monitor ? $"{r.Width} × {r.Height}" + (s.View.IsZoomed && s.View.Monitor == _monitor ? $"  ·  {s.View.Zoom * 100:0}%" : "") : null,
+            s.IsEditing, s.Error, selection is null ? null : s.Annotations.Visible, s.Annotations.Text is null && !s.TextMode ? s.Annotations.Selected : null,
+            s.View.For(_monitor!, _scale), s.Text, s.Text?.Span);
     }
 
     protected override void OnRender(DrawingContext dc)
     {
         if (_session is null || _monitor is null) return;
         _drawn = CurrentState();
-        var view = _monitor with { Scale = _scale };
-        var full = view.ToDip(_monitor.Bounds);
+        var view = _drawn.View;
+        var full = new DipRect(0, 0, _monitor.Bounds.Width / _scale, _monitor.Bounds.Height / _scale);
         var accent = Frozen(SystemColors.AccentColor);
 
         DrawDim(dc, full, (_drawn.Selection ?? _drawn.Highlight)?.Intersect(_monitor.Bounds) is { } hole ? view.ToDip(hole) : null);
@@ -95,10 +99,11 @@ public sealed class OverlayLayer : FrameworkElement
         if (_drawn.Selection is { } sel)
         {
             var r = view.ToDip(sel);
-            DrawAnnotations(dc, r);
+            DrawAnnotations(dc, r, view);
+            if (_drawn.Text is { } text) DrawText(dc, text, view);
             DrawFrame(dc, r, accent, 1, inside: false);
             if (!_drawn.Editing) DrawHandles(dc, r, accent);
-            if (_drawn.Selected is { } selected && !_drawn.Editing) DrawObjectHandles(dc, selected, accent);
+            if (_drawn.Selected is { } selected && !_drawn.Editing) DrawObjectHandles(dc, selected, accent, view);
             if (_drawn.Size is { } size) DrawLabels(dc, r, full, size);
         }
         if (_drawn.Cursor is { } c) DrawLens(dc, view, full, c);
@@ -138,28 +143,39 @@ public sealed class OverlayLayer : FrameworkElement
     }
 
     /// <summary>Recortadas na seleção, como sairão na imagem. As alças ficam por cima, sem recorte.</summary>
-    private void DrawAnnotations(DrawingContext dc, DipRect clip)
+    private void DrawAnnotations(DrawingContext dc, DipRect clip, MonitorInfo view)
     {
         if (_drawn.Annotations is not { IsEmpty: false } items) return;
         dc.PushClip(new RectangleGeometry(new Rect(clip.X, clip.Y, clip.Width, clip.Height)));
-        dc.PushTransform(new MatrixTransform(1 / _scale, 0, 0, 1 / _scale, -_monitor!.Bounds.X / _scale, -_monitor.Bounds.Y / _scale));
+        dc.PushTransform(new MatrixTransform(1 / view.Scale, 0, 0, 1 / view.Scale, -view.Bounds.X / view.Scale, -view.Bounds.Y / view.Scale));
         AnnotationRenderer.Draw(dc, items, _redactions!.Update(items, _session!.Annotations.IsDragging));
         dc.Pop();
         dc.Pop();
     }
 
-    private void DrawObjectHandles(DrawingContext dc, Annotation a, Brush accent)
+    /// <summary>As linhas reconhecidas ficam levemente marcadas; as selecionadas, com a cor de seleção do Windows.</summary>
+    private static void DrawText(DrawingContext dc, TextSelection text, MonitorInfo view)
     {
-        Point Local(PointD p) => new((p.X - _monitor!.Bounds.X) / _scale, (p.Y - _monitor.Bounds.Y) / _scale);
+        foreach (var line in text.Result.Lines) dc.DrawRoundedRectangle(TextHint, null, Local(line.Bounds.Inflate(2), view), 2, 2);
+        var highlight = new SolidColorBrush(SystemColors.HighlightColor) { Opacity = 0.4 };
+        foreach (var area in text.SelectedAreas) dc.DrawRectangle(highlight, null, Local(area.Inflate(2), view));
+    }
+
+    private static Point Local(PointD p, MonitorInfo view) => new((p.X - view.Bounds.X) / view.Scale, (p.Y - view.Bounds.Y) / view.Scale);
+
+    private static Rect Local(RectD r, MonitorInfo view) => new(Local(new PointD(r.Left, r.Top), view), Local(new PointD(r.Right, r.Bottom), view));
+
+    private void DrawObjectHandles(DrawingContext dc, Annotation a, Brush accent, MonitorInfo view)
+    {
         if (a is not LineAnnotation)
         {
             var outline = new Pen(accent, 1) { DashStyle = new DashStyle([3, 3], 0) };
-            dc.DrawRectangle(null, outline, new Rect(Local(new(a.Bounds.Left, a.Bounds.Top)), Local(new(a.Bounds.Right, a.Bounds.Bottom))));
+            dc.DrawRectangle(null, outline, Local(a.Bounds, view));
         }
         var border = new Pen(accent, 1.5);
         foreach (var h in a.Handles)
         {
-            var p = Local(h);
+            var p = Local(h, view);
             dc.DrawRectangle(Brushes.White, border, new Rect(p.X - 3.5, p.Y - 3.5, 7, 7));
         }
     }
@@ -185,7 +201,7 @@ public sealed class OverlayLayer : FrameworkElement
         var color = _session!.Screen.ColorAt(cursor);
         var position = Text($"{cursor.X}, {cursor.Y}");
         var hex = Text(color?.ToString() ?? "");
-        var tips = Text(Texts.LensTips, 11);
+        var tips = Text(_session.IsTextCapture ? Texts.LensTextTips : Texts.LensTips, 11);
         tips.SetForegroundBrush(TipBrush);
         double textHeight = position.Height + hex.Height + tips.Height + Padding * 2, w = LensSize, h = LensSize + textHeight;
         var (x, y) = view.ToDip(cursor);

@@ -31,6 +31,10 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     [ObservableProperty] private bool _hasOptions;
     [ObservableProperty] private bool _supportsFill;
+    [ObservableProperty] private bool _showStyles = true;
+    [ObservableProperty] private bool _canCopyText;
+    [ObservableProperty] private string _textStatus = "";
+    [ObservableProperty] private string _copyTextLabel = "";
     [ObservableProperty] private bool _supportsColor;
     [ObservableProperty] private bool _supportsSize;
     [ObservableProperty] private bool _supportsBrush;
@@ -81,7 +85,12 @@ public sealed partial class ToolbarViewModel : ObservableObject
     public void Refresh()
     {
         var a = _session.Annotations;
-        foreach (var t in Tools) t.IsActive = t.Kind == a.Tool;
+        foreach (var t in Tools) t.IsActive = t.ReadsText == _session.TextMode && t.Kind == a.Tool;
+        ShowStyles = !_session.TextMode;
+        var text = _session.Text;
+        TextStatus = text switch { null => Texts.TextReading, { WordCount: 0 } => Texts.TextNone, _ => string.Format(Texts.TextWords, text.WordCount) };
+        CanCopyText = text is { WordCount: > 0 };
+        CopyTextLabel = text is { HasSelection: true } ? Texts.CopySelectedText : Texts.CopyAllText;
         DeleteCommand.NotifyCanExecuteChanged();
         UndoCommand.NotifyCanExecuteChanged();
         RedoCommand.NotifyCanExecuteChanged();
@@ -122,7 +131,12 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     /// <summary>Acionar a ferramenta ativa de novo volta ao modo de seleção.</summary>
     [RelayCommand]
-    private void SelectTool(ToolItem tool) => _session.Edit(a => a.SelectTool(tool.IsActive ? null : tool.Kind));
+    private void SelectTool(ToolItem tool)
+    {
+        if (tool.ReadsText) { _session.ToggleTextMode(); return; }
+        _session.LeaveTextMode();
+        _session.Edit(a => a.SelectTool(tool.IsActive ? null : tool.Kind));
+    }
 
     [RelayCommand]
     private void PickColor(Swatch swatch) => Restyle(s => s with { Color = swatch.Color });

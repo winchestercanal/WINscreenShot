@@ -10,6 +10,7 @@ using WINsnap.Core.Annotations;
 using WINsnap.Core.Diagnostics;
 using WINsnap.Core.Geometry;
 using WINsnap.Core.Imaging;
+using WINsnap.Core.Ocr;
 using WINsnap.Core.Overlay;
 using WINsnap.Core.Settings;
 using WINsnap.Imaging;
@@ -26,20 +27,24 @@ public sealed class CaptureController
     private readonly SettingsStore _settings;
     private OverlaySession? _session;
     private RedactionLayer? _redactions;
-    private bool _busy;
+    private readonly IOcrEngine _ocr;
+    private bool _busy, _reading;
 
-    public CaptureController(IScreenCapturer capturer, OverlayPresenter overlay, CaptureExporter exporter, SettingsStore settings)
+    public CaptureController(IScreenCapturer capturer, OverlayPresenter overlay, CaptureExporter exporter, SettingsStore settings, IOcrEngine ocr)
     {
         _capturer = capturer;
         _overlay = overlay;
         _exporter = exporter;
         _settings = settings;
+        _ocr = ocr;
         overlay.KeyPressed += OnKey;
         overlay.ActionRequested += Run;
     }
 
     public event Action<string>? Saved;
     public event Action<string>? Failed;
+    /// <summary>O Windows não tem nenhum idioma de OCR.</summary>
+    public event Action? OcrMissing;
 
     /// <summary>Paga o custo da primeira captura e da primeira janela antes do uso real. A imagem é descartada.</summary>
     public async Task WarmUpAsync()
@@ -61,7 +66,8 @@ public sealed class CaptureController
         ReleaseMemory();
     }
 
-    public async Task StartAsync()
+    /// <param name="textOnly">Definir a área já copia o texto dela e fecha.</param>
+    public async Task StartAsync(bool textOnly = false)
     {
         if (_busy || _session is not null) return;
         _busy = true;
@@ -71,9 +77,11 @@ public sealed class CaptureController
             var windows = WindowFinder.GetWindows();
             var screen = await _capturer.CaptureAsync(MonitorEnumerator.GetMonitors());
             double captured = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            _session = NewSession(screen, windows);
+            _session = NewSession(screen, windows, textOnly);
             _redactions = new RedactionLayer(screen, e => Log.Error("Ocultação", e));
             _session.ColorPicked += color => _ = CopyColorAsync(color);
+            _session.TextNeeded += () => _ = ReadTextAsync();
+            _session.TextAreaChosen += () => _ = ExtractTextAsync();
             double visible = 0;
             await _overlay.ShowAsync(_session, _redactions, () => visible = Stopwatch.GetElapsedTime(start).TotalMilliseconds);
             Log.Info($"Overlay visível em {visible:0} ms (captura {captured:0} ms, teclado pronto em {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms)");
@@ -106,7 +114,8 @@ public sealed class CaptureController
             case (Key.F12, ModifierKeys.None): Run(OverlayAction.SaveAs); break;
             case (Key.Z, ModifierKeys.Control): session.Edit(a => a.Undo()); break;
             case (Key.Y, ModifierKeys.Control) or (Key.Z, ModifierKeys.Control | ModifierKeys.Shift): session.Edit(a => a.Redo()); break;
-            case (Key.Delete or Key.Back, _): session.Edit(a => a.DeleteSelected()); break;
+            case (Key.A, ModifierKeys.Control): session.SelectAllText(); break;
+            case (Key.Delete or Key.Back, _) when !session.TextMode: session.Edit(a => a.DeleteSelected()); break;
             case (_, ModifierKeys.None) when session.ShowToolbar && _overlay.SelectToolByKey(key): break;
             default: Nudge(session, key, modifiers); break;
         }
@@ -118,6 +127,8 @@ public sealed class CaptureController
         session.Edit(a => a.FinishText());
         switch (action)
         {
+            case OverlayAction.Copy when session.Text is { HasSelection: true } text: _ = CopyTextAsync(text.Text); break;
+            case OverlayAction.CopyText when session.Text is { } text: _ = CopyTextAsync(text.HasSelection ? text.Text : text.Result.Text); break;
             case OverlayAction.Copy: _ = ExportAsync(_exporter.CopyAsync, Texts.CopyFailed); break;
             case OverlayAction.Save: _ = ExportAsync(SaveAsync, Texts.SaveFailed); break;
             case OverlayAction.SaveAs: SaveAs(); break;
@@ -126,8 +137,8 @@ public sealed class CaptureController
         }
     }
 
-    private OverlaySession NewSession(FrozenScreen screen, IReadOnlyList<PixelRect> windows) =>
-        new(screen, windows, NativeMethods.CursorPosition, new AnnotationEditor(_settings.Current.ToolStyles, AnnotationRenderer.MeasureText));
+    private OverlaySession NewSession(FrozenScreen screen, IReadOnlyList<PixelRect> windows, bool textOnly = false) =>
+        new(screen, windows, NativeMethods.CursorPosition, new AnnotationEditor(_settings.Current.ToolStyles, AnnotationRenderer.MeasureText)) { IsTextCapture = textOnly };
 
     private async Task CopyColorAsync(PixelColor color)
     {
@@ -137,13 +148,107 @@ public sealed class CaptureController
         try
         {
             await _exporter.CopyTextAsync(color.ToString());
-            ColorToast.Show(color, session.Cursor, monitor);
+            Toast.Show(string.Format(Texts.ColorCopied, color), color, session.Cursor, monitor);
         }
         catch (Exception e)
         {
             Log.Error("Cópia da cor", e);
             Failed?.Invoke(Texts.CopyFailed);
         }
+    }
+
+    /// <summary>Lê a área do modo Texto. Se ela mudar durante a leitura, lê de novo.</summary>
+    private async Task ReadTextAsync()
+    {
+        if (_reading) return;
+        _reading = true;
+        try
+        {
+            while (_session is { TextMode: true, Text: null, Selection: { } area } session)
+            {
+                var items = session.Annotations.Visible;
+                try
+                {
+                    var result = await RecognizeAsync(session, area);
+                    if (session.Selection == area && session.Annotations.Visible == items) session.SetText(new TextSelection(result));
+                }
+                catch (Exception e)
+                {
+                    session.LeaveTextMode();
+                    ReportOcrFailure(session, e);
+                }
+            }
+        }
+        finally { _reading = false; }
+    }
+
+    /// <summary>Captura direta de texto: copia e fecha. Se falhar, a captura continua na tela.</summary>
+    private async Task ExtractTextAsync()
+    {
+        if (_session is not { Selection: { } area } session || _busy) return;
+        OcrResult result;
+        _busy = true;
+        try { result = await RecognizeAsync(session, area); }
+        catch (Exception e)
+        {
+            ReportOcrFailure(session, e);
+            return;
+        }
+        finally { _busy = false; }
+        if (session != _session) return;
+        if (result.Lines.Count > 0) await CopyTextAsync(result.Text);
+        else
+        {
+            Finish();
+            ShowToast(Texts.TextNone);
+        }
+    }
+
+    /// <summary>Só as ocultações entram na imagem lida: setas e textos do usuário não fazem parte dela, e o que foi ocultado não pode ser reconhecido.</summary>
+    private async Task<OcrResult> RecognizeAsync(OverlaySession session, PixelRect area)
+    {
+        long start = Stopwatch.GetTimestamp();
+        var hidden = session.Annotations.Visible.Where(a => a.Kind.IsRedaction()).ToList();
+        var redactions = _redactions!;
+        var crop = await Task.Run(() => session.Screen.Crop(area));
+        var image = hidden.Count == 0 ? crop : AnnotationRenderer.Compose(crop, area, hidden, redactions);
+        var result = await _ocr.RecognizeAsync(image);
+        Log.Info($"Texto de {area.Width}x{area.Height} lido em {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
+        return result.Transform(1, area.X, area.Y);
+    }
+
+    private void ReportOcrFailure(OverlaySession session, Exception e)
+    {
+        Log.Error("OCR", e);
+        session.SetError(e is OcrUnavailableException ? Texts.OcrMissing : Texts.OcrFailed);
+        if (e is OcrUnavailableException) OcrMissing?.Invoke();
+    }
+
+    /// <summary>Copia e fecha; se a cópia falhar, a captura volta intacta.</summary>
+    private async Task CopyTextAsync(string text)
+    {
+        if (_session is not { } session) return;
+        _busy = true;
+        _overlay.Hide();
+        try
+        {
+            await _exporter.CopyTextAsync(text);
+            Finish();
+            ShowToast(Texts.TextCopied);
+        }
+        catch (Exception e)
+        {
+            Log.Error("Cópia do texto", e);
+            session.SetError(Texts.CopyFailed);
+            await _overlay.ShowAsync(session, _redactions!);
+        }
+        finally { _busy = false; }
+    }
+
+    private static void ShowToast(string text)
+    {
+        var cursor = NativeMethods.CursorPosition;
+        Toast.Show(text, null, cursor, MonitorLayout.At(MonitorEnumerator.GetMonitors(), cursor));
     }
 
     private void Pin(OverlaySession session)

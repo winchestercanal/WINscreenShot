@@ -105,20 +105,23 @@ public sealed class AnnotationEditor
         return _document.Items.FindLast(a => (Tool is null || a.Kind == Tool) && a.HitTest(p, tolerance));
     }
 
+    /// <param name="scale">Escala do monitor, usada no tamanho do que for criado.</param>
+    /// <param name="zoom">Aproximação da tela: quanto maior, menor a tolerância do clique em pixels da imagem.</param>
     /// <param name="canDraw">false quando o ponto está fora da área capturada.</param>
     /// <returns>false se o clique não interessa às anotações.</returns>
-    public bool PointerDown(PointD p, double scale, bool canDraw, bool isDoubleClick)
+    public bool PointerDown(PointD p, double scale, bool canDraw, bool isDoubleClick, double zoom = 1)
     {
+        double reach = scale / zoom;
         bool wasTyping = Text is not null;
         FinishText();
         _document.Seal();
         _start = p;
-        if (HandleAt(p, scale) is { } handle)
+        if (HandleAt(p, reach) is { } handle)
         {
             (_operation, _handle, _original) = (Operation.Resize, handle, Selected);
             return true;
         }
-        if (ObjectAt(p, scale) is { } hit)
+        if (ObjectAt(p, reach) is { } hit)
         {
             SelectedId = hit.Id;
             if (hit is TextAnnotation t && (isDoubleClick || Tool == ToolKind.Text)) EditText(t);

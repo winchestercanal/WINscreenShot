@@ -9,6 +9,8 @@ public enum ImageFormat { Png, Jpeg }
 public sealed record AppSettings
 {
     public string CaptureHotkey { get; init; } = HotkeyGesture.DefaultCapture.ToString();
+    /// <summary>Seleciona uma área e copia o texto dela.</summary>
+    public string TextHotkey { get; init; } = HotkeyGesture.DefaultText.ToString();
     /// <summary>Null usa Imagens\{nome do app}.</summary>
     public string? SaveFolder { get; init; }
     public string FileNamePattern { get; init; } = AppInfo.Name + "_{yyyy-MM-dd}_{HH-mm-ss}";
@@ -24,6 +26,10 @@ public sealed record AppSettings
     [JsonIgnore]
     public HotkeyGesture EffectiveCaptureHotkey =>
         HotkeyGesture.TryParse(CaptureHotkey, out var g) ? g : HotkeyGesture.DefaultCapture;
+
+    [JsonIgnore]
+    public HotkeyGesture EffectiveTextHotkey =>
+        HotkeyGesture.TryParse(TextHotkey, out var g) ? g : HotkeyGesture.DefaultText;
 }
 
 public static class AppPaths

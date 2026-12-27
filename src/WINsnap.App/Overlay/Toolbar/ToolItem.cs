@@ -7,12 +7,14 @@ using WINsnap.Core.Annotations;
 namespace WINsnap.App.Overlay.Toolbar;
 
 /// <summary>Um botão de ferramenta. Kind nulo é o modo de seleção.</summary>
-public sealed partial class ToolItem(ToolKind? kind, string name, Key key, string icon, string? note = null) : ObservableObject
+public sealed partial class ToolItem(ToolKind? kind, string name, Key key, string icon, string? note = null, bool readsText = false) : ObservableObject
 {
     [ObservableProperty]
     private bool _isActive;
 
     public ToolKind? Kind => kind;
+    /// <summary>Modo Texto: seleciona palavras da imagem em vez de desenhar.</summary>
+    public bool ReadsText => readsText;
     public Key Key => key;
     public string Tip => note is null ? $"{name} ({key})" : $"{name} ({key})\n{note}";
     public string Name => name;
@@ -33,5 +35,6 @@ public sealed partial class ToolItem(ToolKind? kind, string name, Key key, strin
         new(ToolKind.Mosaic, Texts.ToolMosaic, Key.Q, "M2.5,2.5 H13.5 V13.5 H2.5 Z M8,2.5 V13.5 M2.5,8 H13.5", Texts.NoteReversible),
         new(ToolKind.Bar, Texts.ToolBar, Key.B, "M2,5 H14 V11 H2 Z M4,7 H12 M4,9 H12", Texts.NoteSafe),
         new(ToolKind.Eraser, Texts.ToolEraser, Key.X, "M6,13.5 L2.5,10 L9.5,3 L13.5,7 L7,13.5 H13.5 M5.8,6.7 L9.8,10.7", Texts.NoteEraser),
+        new(null, Texts.ToolReadText, Key.O, "M2,5 V2 H5 M11,2 H14 V5 M14,11 V14 H11 M5,14 H2 V11 M5,6 H11 M5,8.2 H11 M5,10.4 H9", Texts.NoteReadText, true),
     ];
 }
