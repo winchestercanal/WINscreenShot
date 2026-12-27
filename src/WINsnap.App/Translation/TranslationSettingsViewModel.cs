@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WINsnap.App.Resources;
+using WINsnap.App.Settings;
 using WINsnap.Core.Diagnostics;
 using WINsnap.Core.Settings;
 using WINsnap.Core.Translation;
@@ -8,8 +9,11 @@ using WINsnap.Translation;
 
 namespace WINsnap.App.Translation;
 
-public sealed partial class TranslationSettingsViewModel(AppSettings settings, TranslatorFactory translators, Action<Func<AppSettings, AppSettings>> save, Action<string> openLink) : ObservableObject
+public sealed partial class TranslationSettingsViewModel(AppSettings settings, TranslatorFactory translators, Action<string> openLink) : ObservableObject, ISettingsPage
 {
+    public string Title => Texts.TranslationTitle;
+    public string Icon => "\uE8C1";
+
     /// <summary>Planos da API, onde se cria a conta. A conta do tradutor do site não serve.</summary>
     public const string DeepLPlansPage = "https://www.deepl.com/pt-BR/pro#api";
     /// <summary>Página das chaves na conta. O DeepL pede para entrar ou criar a conta antes, se for preciso.</summary>
@@ -45,9 +49,7 @@ public sealed partial class TranslationSettingsViewModel(AppSettings settings, T
     public string KeyNote => _hasSavedKey && !RemoveKey ? Texts.DeepLKeySaved : Texts.DeepLKeyNote;
     public IReadOnlyList<Language> Languages => Language.Targets;
 
-    public event Action? CloseRequested;
-
-    private AppSettings Apply(AppSettings s) => s with
+    public AppSettings Apply(AppSettings s) => s with
     {
         TranslationProvider = UseDeepL ? TranslationProvider.DeepL : TranslationProvider.Ollama,
         TranslationTarget = Target.Code,
@@ -56,16 +58,11 @@ public sealed partial class TranslationSettingsViewModel(AppSettings settings, T
         OllamaModel = Model.Trim(),
     };
 
-    [RelayCommand]
-    private void Save()
+    public bool Validate()
     {
-        if (UseOllama && TranslatorFactory.ParseServer(Server) is null)
-        {
-            Message = Texts.OllamaServerInvalid;
-            return;
-        }
-        save(Apply);
-        CloseRequested?.Invoke();
+        bool valid = UseDeepL || TranslatorFactory.ParseServer(Server) is not null;
+        if (!valid) Message = Texts.OllamaServerInvalid;
+        return valid;
     }
 
     [RelayCommand]

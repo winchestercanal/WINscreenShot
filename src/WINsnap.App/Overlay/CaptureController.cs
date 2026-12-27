@@ -179,8 +179,8 @@ public sealed class CaptureController
                 break;
             case TranslationAction.Configure:
                 bool saved = false;
-                _overlay.ShowDialog(new TranslationSettingsWindow(new TranslationSettingsViewModel(_settings.Current, _translators,
-                    change => TrySave(() => _settings.Save(change(_settings.Current)), session, () => saved = true), _overlay.OpenLink)));
+                _overlay.ShowDialog(new TranslationSettingsWindow(new TranslationSettingsViewModel(_settings.Current, _translators, _overlay.OpenLink),
+                    change => TrySave(() => _settings.Save(change(_settings.Current)), session, () => saved = true)));
                 if (saved) session.RequestTranslation();
                 break;
         }
@@ -212,7 +212,7 @@ public sealed class CaptureController
         {
             case OverlayAction.Copy when session.Text is { HasSelection: true } text: _ = CopyTextAsync(text.Text); break;
             case OverlayAction.CopyText when session.Text is { } text: _ = CopyTextAsync(text.HasSelection ? text.Text : text.Result.Text); break;
-            case OverlayAction.Copy: _ = ExportAsync(_exporter.CopyAsync, Texts.CopyFailed); break;
+            case OverlayAction.Copy: _ = ExportAsync(CopyAsync, Texts.CopyFailed); break;
             case OverlayAction.Save: _ = ExportAsync(SaveAsync, Texts.SaveFailed); break;
             case OverlayAction.SaveAs: SaveAs(); break;
             case OverlayAction.Pin: Pin(session); break;
@@ -384,7 +384,7 @@ public sealed class CaptureController
         if (session.Target is not { } area) return;
         _ = ExportAsync(image =>
         {
-            new PinWindow(image, i => _ = RunOnPinAsync(() => _exporter.CopyAsync(i), Texts.CopyFailed), i => _ = RunOnPinAsync(() => SaveAsync(i), Texts.SaveFailed))
+            new PinWindow(image, i => _ = RunOnPinAsync(() => CopyAsync(i), Texts.CopyFailed), i => _ = RunOnPinAsync(() => SaveAsync(i), Texts.SaveFailed))
                 .ShowAt(new(area.X, area.Y));
             return Task.CompletedTask;
         }, Texts.PinFailed);
@@ -416,19 +416,47 @@ public sealed class CaptureController
         else session.Nudge(dx * step, dy * step);
     }
 
-    private async Task SaveAsync(PixelBuffer image) => Saved?.Invoke(await _exporter.SaveAsync(image));
+    private async Task CopyAsync(PixelBuffer image)
+    {
+        await _exporter.CopyAsync(image);
+        if (_settings.Current.SaveOnCopy) await AlsoAsync(async () => NotifySaved(await _exporter.SaveAsync(image)), Texts.CopiedNotSaved);
+    }
+
+    private async Task SaveAsync(PixelBuffer image)
+    {
+        string path = await _exporter.SaveAsync(image);
+        if (_settings.Current.CopyOnSave) await AlsoAsync(() => _exporter.CopyAsync(image), Texts.SavedNotCopied);
+        NotifySaved(path);
+    }
+
+    private void NotifySaved(string path)
+    {
+        if (_settings.Current.NotifySaved) Saved?.Invoke(path);
+    }
+
+    /// <summary>A segunda parte de concluir. O que foi pedido já deu certo, então a falha dela só gera um aviso.</summary>
+    private async Task AlsoAsync(Func<Task> action, string failure)
+    {
+        try { await action(); }
+        catch (Exception e)
+        {
+            Log.Error("Concluir captura", e);
+            Failed?.Invoke(failure);
+        }
+    }
 
     private void SaveAs()
     {
         var png = $"{Texts.PngFiles}|*.png";
         var jpg = $"{Texts.JpegFiles}|*.jpg;*.jpeg";
+        var webp = $"{Texts.WebpFiles}|*.webp";
         var dialog = new SaveFileDialog
         {
             FileName = _exporter.SuggestedName,
-            Filter = $"{png}|{jpg}",
-            FilterIndex = _exporter.PreferredFormat == ImageFormat.Jpeg ? 2 : 1,
+            Filter = $"{png}|{jpg}|{webp}",
+            FilterIndex = (int)_exporter.PreferredFormat + 1,
             AddExtension = true,
-            DefaultExt = "png",
+            DefaultExt = ImageExporter.Extension(_exporter.PreferredFormat),
         };
         if (Directory.Exists(_exporter.SuggestedFolder)) dialog.InitialDirectory = _exporter.SuggestedFolder;
         bool accepted;
@@ -443,7 +471,8 @@ public sealed class CaptureController
             _ = ExportAsync(async image =>
             {
                 await _exporter.SaveToAsync(image, dialog.FileName);
-                Saved?.Invoke(dialog.FileName);
+                if (_settings.Current.CopyOnSave) await AlsoAsync(() => _exporter.CopyAsync(image), Texts.SavedNotCopied);
+                NotifySaved(dialog.FileName);
             }, Texts.SaveFailed);
     }
 

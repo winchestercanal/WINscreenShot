@@ -2,6 +2,7 @@ using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WINsnap.App.Resources;
+using WINsnap.App.Settings;
 using WINsnap.Core.Diagnostics;
 using WINsnap.Core.Ocr;
 
@@ -14,8 +15,11 @@ public sealed record OcrLanguageItem(string Tag, string Name, bool IsInstalled)
 }
 
 /// <summary>Mostra os idiomas que o OCR do Windows precisa ter e abre a instalação dos que faltam.</summary>
-public sealed partial class OcrLanguagesViewModel : ObservableObject
+public sealed partial class OcrLanguagesViewModel : ObservableObject, ISettingsPage
 {
+    public string Title => Texts.PageOcr;
+    public string Icon => "\uE8D2";
+
     private readonly IOcrEngine _engine;
 
     public OcrLanguagesViewModel(IOcrEngine engine)

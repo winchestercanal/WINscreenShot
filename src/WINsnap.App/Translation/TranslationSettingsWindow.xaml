@@ -5,71 +5,13 @@
         xmlns:t="clr-namespace:WINsnap.App.Translation"
         Title="{x:Static r:Texts.TranslationTitle}" Width="520" MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}" SizeToContent="Height"
         ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
-    <Window.Resources><BooleanToVisibilityConverter x:Key="Visible" /></Window.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
     <StackPanel Margin="24,16,24,24">
-        <TextBlock Text="{x:Static r:Texts.TranslationTarget}" FontWeight="SemiBold" Margin="0,0,0,6" />
-        <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Target}" DisplayMemberPath="Name" HorizontalAlignment="Stretch"
-                  AutomationProperties.Name="{x:Static r:Texts.TranslationTarget}" />
-
-        <TextBlock Text="{x:Static r:Texts.TranslationProviderLabel}" FontWeight="SemiBold" Margin="0,16,0,2" />
-        <RadioButton GroupName="Provider" Content="{x:Static r:Texts.ProviderDeepL}" IsChecked="{Binding UseDeepL}" />
-        <RadioButton GroupName="Provider" Content="{x:Static r:Texts.ProviderOllama}" IsChecked="{Binding UseOllama}" />
-
-        <StackPanel Margin="0,12,0,0" Visibility="{Binding UseDeepL, Converter={StaticResource Visible}}">
-            <Expander Header="{x:Static r:Texts.DeepLSteps}" IsExpanded="{Binding ShowSteps}" Margin="0,0,0,12">
-                <StackPanel Margin="4,0,4,8">
-                    <DockPanel Margin="0,8,0,0">
-                        <TextBlock DockPanel.Dock="Left" Width="20" Text="1." FontWeight="SemiBold" />
-                        <StackPanel>
-                            <TextBlock Text="{x:Static r:Texts.DeepLStep1}" TextWrapping="Wrap" />
-                            <TextBlock Margin="0,2,0,0" HorizontalAlignment="Left">
-                                <Hyperlink Command="{Binding OpenPageCommand}" CommandParameter="{x:Static t:TranslationSettingsViewModel.DeepLPlansPage}" ToolTip="{x:Static t:TranslationSettingsViewModel.DeepLPlansPage}"><Run Text="{x:Static r:Texts.DeepLStep1Link}" /></Hyperlink>
-                            </TextBlock>
-                        </StackPanel>
-                    </DockPanel>
-                    <DockPanel Margin="0,8,0,0">
-                        <TextBlock DockPanel.Dock="Left" Width="20" Text="2." FontWeight="SemiBold" />
-                        <StackPanel>
-                            <TextBlock Text="{x:Static r:Texts.DeepLStep2}" TextWrapping="Wrap" />
-                            <TextBlock Margin="0,2,0,0" HorizontalAlignment="Left">
-                                <Hyperlink Command="{Binding OpenPageCommand}" CommandParameter="{x:Static t:TranslationSettingsViewModel.DeepLKeyPage}" ToolTip="{x:Static t:TranslationSettingsViewModel.DeepLKeyPage}"><Run Text="{x:Static r:Texts.DeepLKeyPageLink}" /></Hyperlink>
-                            </TextBlock>
-                        </StackPanel>
-                    </DockPanel>
-                    <DockPanel Margin="0,8,0,0">
-                        <TextBlock DockPanel.Dock="Left" Width="20" Text="3." FontWeight="SemiBold" />
-                        <StackPanel>
-                            <TextBlock Text="{x:Static r:Texts.DeepLStep3}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </DockPanel>
-                    <TextBlock Text="{x:Static r:Texts.DeepLFreePlan}" TextWrapping="Wrap" Opacity="0.75" Margin="0,10,0,0" />
-                </StackPanel>
-            </Expander>
-            <TextBlock Text="{x:Static r:Texts.DeepLKeyLabel}" FontWeight="SemiBold" Margin="0,0,0,6" />
-            <PasswordBox x:Name="KeyBox" PasswordChanged="OnKeyChanged" AutomationProperties.Name="{x:Static r:Texts.DeepLKeyLabel}" />
-            <TextBlock Text="{Binding KeyNote}" TextWrapping="Wrap" Opacity="0.75" Margin="0,6,0,0" />
-            <CheckBox Content="{x:Static r:Texts.DeepLKeyRemove}" IsChecked="{Binding RemoveKey}" Visibility="{Binding HasSavedKey, Converter={StaticResource Visible}}" />
+        <t:TranslationSettingsView />
+        <StackPanel Margin="0,8,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button MinWidth="96" Content="{x:Static r:Texts.Save}" Click="OnSave" Style="{DynamicResource AccentButtonStyle}" />
+            <Button MinWidth="96" Margin="8,0,0,0" Content="{x:Static r:Texts.Cancel}" Click="OnCancel" IsCancel="True" />
         </StackPanel>
-
-        <StackPanel Margin="0,12,0,0" Visibility="{Binding UseOllama, Converter={StaticResource Visible}}">
-            <TextBlock Text="{x:Static r:Texts.OllamaServerLabel}" FontWeight="SemiBold" Margin="0,0,0,6" />
-            <TextBox Text="{Binding Server, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{x:Static r:Texts.OllamaServerLabel}" />
-            <TextBlock Text="{x:Static r:Texts.OllamaModelLabel}" FontWeight="SemiBold" Margin="0,12,0,6" />
-            <DockPanel>
-                <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="{x:Static r:Texts.OllamaList}" Command="{Binding ListModelsCommand}" />
-                <ComboBox IsEditable="True" ItemsSource="{Binding Models}" Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Stretch"
-                          AutomationProperties.Name="{x:Static r:Texts.OllamaModelLabel}" />
-            </DockPanel>
-            <TextBlock Text="{x:Static r:Texts.OllamaNote}" TextWrapping="Wrap" Opacity="0.75" Margin="0,6,0,0" />
-        </StackPanel>
-
-        <TextBlock Margin="0,14,0,0" MinHeight="36" Text="{Binding Message}" TextWrapping="Wrap" />
-        <DockPanel Margin="0,8,0,0" LastChildFill="False">
-            <Button Content="{x:Static r:Texts.TestTranslation}" Command="{Binding TestCommand}" />
-            <Button DockPanel.Dock="Right" MinWidth="96" Margin="8,0,0,0" Content="{x:Static r:Texts.Cancel}" Click="OnCancel" IsCancel="True" />
-            <Button DockPanel.Dock="Right" MinWidth="96" Content="{x:Static r:Texts.Save}" Command="{Binding SaveCommand}" />
-        </DockPanel>
     </StackPanel>
     </ScrollViewer>
 </Window>

@@ -2,12 +2,15 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using Microsoft.Win32;
 using WINsnap.App.Hotkey;
 using WINsnap.App.OcrLanguages;
 using WINsnap.App.Overlay;
 using WINsnap.App.Resources;
+using WINsnap.App.Overlay.Toolbar;
 using WINsnap.App.Sensitive;
 using WINsnap.App.Services;
+using WINsnap.App.Settings;
 using WINsnap.App.Translation;
 using WINsnap.Capture;
 using WINsnap.Core;
@@ -34,17 +37,15 @@ public sealed class AppHost : IDisposable
     private readonly Shortcut[] _shortcuts;
     private readonly WindowsOcrEngine _ocr = new();
     private readonly PaddleOcrEngine _precise = new();
-    private OcrLanguagesWindow? _languagesWindow;
-    private SensitiveSettingsWindow? _sensitiveWindow;
-    private TranslationSettingsWindow? _translationWindow;
+    private SettingsWindow? _settingsWindow;
     private readonly ScreenCapturer _capturer = new();
     private readonly CaptureController _controller;
-    private HotkeyWindow? _hotkeyWindow;
 
     public AppHost(SettingsStore settings)
     {
         _settings = settings;
         _settings.Load();
+        ApplyTheme();
         _tray = new TrayIcon(_messages);
         _capture = new(new(_messages, 1), Texts.HotkeyTitle, s => s.EffectiveCaptureHotkey, (s, g) => s with { CaptureHotkey = g });
         _text = new(new(_messages, 2), Texts.TextHotkeyTitle, s => s.EffectiveTextHotkey, (s, g) => s with { TextHotkey = g });
@@ -52,7 +53,7 @@ public sealed class AppHost : IDisposable
         _shortcuts = [_capture, _text, _translate];
         var exporter = new CaptureExporter(new ClipboardService(_messages.Handle), () => _settings.Current);
         _controller = new CaptureController(_capturer, new OverlayPresenter(_settings), exporter, _settings, _ocr, new StyledTextReader(_ocr, _precise), new SensitiveScanner(_ocr, _precise, () => _settings.Current));
-        _controller.OcrMissing += () => _tray.ShowMessage(Texts.OcrMissing, true, ShowLanguages);
+        _controller.OcrMissing += () => _tray.ShowMessage(Texts.OcrMissing, true, () => ShowSettings<OcrLanguagesViewModel>());
         _controller.Saved += path => _tray.ShowMessage(string.Format(Texts.SavedTo, path), false, () => ShowInExplorer(path));
         _controller.Failed += message => _tray.ShowMessage(message, true);
         _capture.Hotkey.Pressed += () => _ = _controller.StartAsync();
@@ -65,14 +66,32 @@ public sealed class AppHost : IDisposable
     public async Task StartAsync()
     {
         _tray.Tip = AppInfo.Name;
+        RegisterShortcuts();
+        await _capturer.InitializeAsync();
+        await _controller.WarmUpAsync();
+    }
+
+    private void RegisterShortcuts()
+    {
+        foreach (var s in _shortcuts) s.Hotkey.Unregister();
         foreach (var s in _shortcuts)
         {
             var gesture = s.Get(_settings.Current);
-            if (!s.Hotkey.Register(gesture)) _tray.ShowMessage(string.Format(Texts.HotkeyInUse, gesture), true, () => ChangeHotkey(s));
+            if (!s.Hotkey.Register(gesture)) _tray.ShowMessage(string.Format(Texts.HotkeyInUse, gesture), true, () => ShowSettings<ShortcutsPage>());
             else if (s == _capture) UpdateTip(gesture);
         }
-        await _capturer.InitializeAsync();
-        await _controller.WarmUpAsync();
+    }
+
+    private void ApplyTheme()
+    {
+        var theme = _settings.Current.Theme;
+        BarTheme.Choice = theme;
+        Application.Current.ThemeMode = theme switch
+        {
+            AppTheme.Light => ThemeMode.Light,
+            AppTheme.Dark => ThemeMode.Dark,
+            _ => ThemeMode.System,
+        };
     }
 
     public void RecoverFromError() => _controller.Abort(Texts.UnexpectedError);
@@ -87,10 +106,6 @@ public sealed class AppHost : IDisposable
 
     private void ShowMenu()
     {
-        var autoStart = new MenuItem { Header = Texts.MenuAutoStart, IsCheckable = true, IsChecked = AutoStart.IsEnabled };
-        autoStart.Click += (_, _) => TryRun(() => AutoStart.IsEnabled = autoStart.IsChecked, Texts.AutoStartFailed);
-        var shortcuts = new MenuItem { Header = Texts.MenuShortcuts };
-        foreach (var s in _shortcuts) shortcuts.Items.Add(Item(s.Title, () => ChangeHotkey(s), s.Get(_settings.Current).ToString()));
         var menu = new ContextMenu
         {
             Placement = PlacementMode.MousePoint,
@@ -100,12 +115,8 @@ public sealed class AppHost : IDisposable
                 Item(Texts.MenuCaptureText, () => _ = CaptureFromTrayAsync(CaptureKind.Text), _settings.Current.EffectiveTextHotkey.ToString()),
                 Item(Texts.MenuTranslate, () => _ = CaptureFromTrayAsync(CaptureKind.Translation), _settings.Current.EffectiveTranslateHotkey.ToString()),
                 new Separator(),
-                shortcuts,
-                Item(Texts.MenuTranslation, ShowTranslationSettings),
-                Item(Texts.MenuSensitive, ShowSensitiveSettings),
-                Item(Texts.MenuOcrLanguages, ShowLanguages),
                 Item(Texts.MenuOpenFolder, OpenFolder),
-                autoStart,
+                Item(Texts.MenuSettings, ShowSettings<GeneralPage>),
                 new Separator(),
                 Item(Texts.MenuExit, () => Application.Current.Shutdown()),
             },
@@ -121,54 +132,60 @@ public sealed class AppHost : IDisposable
         return item;
     }
 
-    private void ChangeHotkey(Shortcut shortcut)
+    /// <typeparam name="TPage">A página que abre primeiro.</typeparam>
+    private void ShowSettings<TPage>() where TPage : ISettingsPage
     {
-        if (_hotkeyWindow is not null) { _hotkeyWindow.Activate(); return; }
+        if (_settingsWindow is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
+        var current = _settings.Current;
+        IReadOnlyList<ISettingsPage> pages =
+        [
+            new GeneralPage(current, AutoStart.IsEnabled, on => TryRun(() => AutoStart.IsEnabled = on, Texts.AutoStartFailed)),
+            new ShortcutsPage([.. _shortcuts.Select(s => new ShortcutRow(s.Title, s.Get(current), s.Set))], PickHotkey),
+            new SavingPage(current, PickFolder),
+            new SensitiveSettingsViewModel(current),
+            new OcrLanguagesViewModel(_ocr),
+            new TranslationSettingsViewModel(current, new TranslatorFactory(), Open),
+            new AboutPage(typeof(AppHost).Assembly.GetName().Version!.ToString(3), target => TryRun(() => Open(target), Texts.OpenFolderFailed)),
+        ];
+        var vm = new SettingsViewModel(pages, SaveSettings) { Selected = pages.OfType<TPage>().First() };
+        _settingsWindow = new SettingsWindow(vm);
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
+
+    private void SaveSettings(Func<AppSettings, AppSettings> change) => TryRun(() =>
+    {
+        var before = _settings.Current;
+        _settings.Save(change(before));
+        if (_shortcuts.Any(s => s.Get(before) != s.Get(_settings.Current))) RegisterShortcuts();
+        if (before.Theme != _settings.Current.Theme) ApplyTheme();
+    }, Texts.SettingsSaveFailed);
+
+    private HotkeyGesture? PickHotkey(string title, HotkeyGesture current, IReadOnlyList<HotkeyGesture> others)
+    {
         // Todos saem do ar, senão o próprio app engole a combinação digitada.
         foreach (var s in _shortcuts) s.Hotkey.Unregister();
-        var current = shortcut.Get(_settings.Current);
-        var others = _shortcuts.Where(s => s != shortcut).ToDictionary(s => s, s => s.Get(_settings.Current));
-        var vm = new HotkeyViewModel(current, g => !others.ContainsValue(g) && shortcut.Hotkey.Register(g), PrintScreenSetting.IsUsedBySnippingTool, () => Open(PrintScreenSetting.SettingsUri));
-        _hotkeyWindow = new HotkeyWindow(vm) { Title = shortcut.Title };
-        _hotkeyWindow.Closed += (_, _) =>
+        try
         {
-            _hotkeyWindow = null;
-            if (vm.Accepted is { } g) TryRun(() => _settings.Save(shortcut.Set(_settings.Current, g.ToString())), Texts.SettingsSaveFailed);
-            else shortcut.Hotkey.Register(current);
-            foreach (var (other, gesture) in others) other.Hotkey.Register(gesture);
-            UpdateTip(_settings.Current.EffectiveCaptureHotkey);
-        };
-        _hotkeyWindow.Show();
-        _hotkeyWindow.Activate();
+            // Registrar aqui só confere se a combinação está livre; ela passa a valer ao salvar.
+            var vm = new HotkeyViewModel(current, g => !others.Contains(g) && _capture.Hotkey.Register(g), PrintScreenSetting.IsUsedBySnippingTool, () => Open(PrintScreenSetting.SettingsUri));
+            new HotkeyWindow(vm) { Title = title, Owner = _settingsWindow, WindowStartupLocation = WindowStartupLocation.CenterOwner }.ShowDialog();
+            return vm.Accepted;
+        }
+        finally { RegisterShortcuts(); }
     }
 
-    private void ShowSensitiveSettings()
+    private string? PickFolder(string current)
     {
-        if (_sensitiveWindow is not null) { _sensitiveWindow.Activate(); return; }
-        _sensitiveWindow = new SensitiveSettingsWindow(new SensitiveSettingsViewModel(_settings.Current,
-            change => TryRun(() => _settings.Save(change(_settings.Current)), Texts.SettingsSaveFailed)));
-        _sensitiveWindow.Closed += (_, _) => _sensitiveWindow = null;
-        _sensitiveWindow.Show();
-        _sensitiveWindow.Activate();
-    }
-
-    private void ShowTranslationSettings()
-    {
-        if (_translationWindow is not null) { _translationWindow.Activate(); return; }
-        _translationWindow = new TranslationSettingsWindow(new TranslationSettingsViewModel(_settings.Current, new TranslatorFactory(),
-            change => TryRun(() => _settings.Save(change(_settings.Current)), Texts.SettingsSaveFailed), Open));
-        _translationWindow.Closed += (_, _) => _translationWindow = null;
-        _translationWindow.Show();
-        _translationWindow.Activate();
-    }
-
-    private void ShowLanguages()
-    {
-        if (_languagesWindow is not null) { _languagesWindow.Activate(); return; }
-        _languagesWindow = new OcrLanguagesWindow(new OcrLanguagesViewModel(_ocr));
-        _languagesWindow.Closed += (_, _) => _languagesWindow = null;
-        _languagesWindow.Show();
-        _languagesWindow.Activate();
+        var dialog = new OpenFolderDialog { Title = Texts.SaveFolderLabel };
+        if (Directory.Exists(current)) dialog.InitialDirectory = current;
+        return dialog.ShowDialog(_settingsWindow) == true ? dialog.FolderName : null;
     }
 
     private void OpenFolder() => TryRun(() =>

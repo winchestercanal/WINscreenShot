@@ -69,7 +69,6 @@
   <data name="OptionBrushSize" xml:space="preserve"><value>Largura do pincel</value></data>
   <data name="NoteHighlighter" xml:space="preserve"><value>Traço reto. Segure Shift para desenhar livre.</value></data>
   <data name="MenuCaptureText" xml:space="preserve"><value>Copiar texto da tela</value></data>
-  <data name="MenuOcrLanguages" xml:space="preserve"><value>Idiomas do reconhecimento de texto…</value></data>
   <data name="TextHotkeyTitle" xml:space="preserve"><value>Atalho para copiar texto</value></data>
   <data name="LensTextTips" xml:space="preserve"><value>Arraste: copiar o texto&#10;Clique: janela inteira</value></data>
   <data name="ToolReadText" xml:space="preserve"><value>Selecionar texto da imagem</value></data>
@@ -82,7 +81,6 @@
   <data name="TextCopied" xml:space="preserve"><value>Texto copiado</value></data>
   <data name="OcrFailed" xml:space="preserve"><value>Não foi possível ler o texto. A captura continua disponível.</value></data>
   <data name="OcrMissing" xml:space="preserve"><value>O Windows não tem nenhum idioma de reconhecimento de texto instalado. Abra "Idiomas do reconhecimento de texto" no menu da bandeja.</value></data>
-  <data name="OcrLanguagesTitle" xml:space="preserve"><value>Idiomas do reconhecimento de texto</value></data>
   <data name="OcrLanguagesNote" xml:space="preserve"><value>Ter os dois idiomas ajuda a ler textos em português e em inglês. O download é feito pelo Windows Update e pede permissão de administrador.</value></data>
   <data name="OcrInstalled" xml:space="preserve"><value>Instalado</value></data>
   <data name="OcrNotInstalled" xml:space="preserve"><value>Não instalado</value></data>
@@ -94,7 +92,6 @@
   <data name="LanguageEnglish" xml:space="preserve"><value>Inglês (Estados Unidos)</value></data>
   <data name="ToolSensitive" xml:space="preserve"><value>Ocultar dados sensíveis</value></data>
   <data name="NoteSensitive" xml:space="preserve"><value>Encontra e oculta e-mails, documentos, senhas e outros dados.</value></data>
-  <data name="MenuSensitive" xml:space="preserve"><value>Dados sensíveis…</value></data>
   <data name="SensitiveTitle" xml:space="preserve"><value>Dados sensíveis</value></data>
   <data name="SensitiveCategories" xml:space="preserve"><value>Ocultar automaticamente</value></data>
   <data name="SensitiveTerms" xml:space="preserve"><value>Termos sempre ocultos, um por linha</value></data>
@@ -123,7 +120,6 @@
   <data name="NoteTranslate" xml:space="preserve"><value>Traduz a área ou o texto selecionado.</value></data>
   <data name="LensTranslateTips" xml:space="preserve"><value>Arraste: traduzir a área&#10;Clique: janela inteira</value></data>
   <data name="MenuTranslate" xml:space="preserve"><value>Traduzir área da tela</value></data>
-  <data name="MenuTranslation" xml:space="preserve"><value>Tradução…</value></data>
   <data name="MenuShortcuts" xml:space="preserve"><value>Atalhos</value></data>
   <data name="TranslateHotkeyTitle" xml:space="preserve"><value>Atalho de tradução</value></data>
   <data name="TranslateTo" xml:space="preserve"><value>Traduzir para {0}</value></data>
@@ -182,4 +178,38 @@
   <data name="TestWorked" xml:space="preserve"><value>Funcionou: "{0}" virou "{1}".</value></data>
   <data name="TestNeedsKey" xml:space="preserve"><value>Digite a chave do DeepL para testar.</value></data>
   <data name="TestNeedsModel" xml:space="preserve"><value>Escolha um modelo para testar.</value></data>
+  <data name="SettingsTitle" xml:space="preserve"><value>Configurações</value></data>
+  <data name="MenuSettings" xml:space="preserve"><value>Configurações…</value></data>
+  <data name="PageGeneral" xml:space="preserve"><value>Geral</value></data>
+  <data name="PageSaving" xml:space="preserve"><value>Salvar e copiar</value></data>
+  <data name="PageOcr" xml:space="preserve"><value>Leitura de texto</value></data>
+  <data name="PageAbout" xml:space="preserve"><value>Sobre</value></data>
+  <data name="ThemeLabel" xml:space="preserve"><value>Tema</value></data>
+  <data name="ThemeSystem" xml:space="preserve"><value>Seguir o Windows</value></data>
+  <data name="ThemeLight" xml:space="preserve"><value>Claro</value></data>
+  <data name="ThemeDark" xml:space="preserve"><value>Escuro</value></data>
+  <data name="ChangeShortcut" xml:space="preserve"><value>Alterar…</value></data>
+  <data name="ShortcutsNote" xml:space="preserve"><value>Valem em qualquer programa. As teclas de cada ferramenta aparecem ao passar o mouse sobre ela durante a captura.</value></data>
+  <data name="SaveFolderLabel" xml:space="preserve"><value>Pasta das capturas</value></data>
+  <data name="Browse" xml:space="preserve"><value>Procurar…</value></data>
+  <data name="FolderInvalid" xml:space="preserve"><value>Use um caminho completo, como C:\Imagens\Capturas.</value></data>
+  <data name="FileNameLabel" xml:space="preserve"><value>Nome do arquivo</value></data>
+  <data name="FileNameExample" xml:space="preserve"><value>Exemplo: {0}</value></data>
+  <data name="FileNameNote" xml:space="preserve"><value>Entre chaves entram data e hora: {yyyy} ano, {MM} mês, {dd} dia, {HH} hora, {mm} minuto, {ss} segundo.</value></data>
+  <data name="FormatLabel" xml:space="preserve"><value>Formato</value></data>
+  <data name="FormatPng" xml:space="preserve"><value>PNG (sem perda, abre em tudo)</value></data>
+  <data name="FormatJpeg" xml:space="preserve"><value>JPG (menor, bom para fotos)</value></data>
+  <data name="FormatWebp" xml:space="preserve"><value>WebP (sem perda, menor que PNG)</value></data>
+  <data name="WebpFiles" xml:space="preserve"><value>Imagem WebP</value></data>
+  <data name="FinishLabel" xml:space="preserve"><value>Ao concluir</value></data>
+  <data name="SaveOnCopy" xml:space="preserve"><value>Ao copiar, também salvar na pasta</value></data>
+  <data name="CopyOnSave" xml:space="preserve"><value>Ao salvar, também copiar a imagem</value></data>
+  <data name="NotifySaved" xml:space="preserve"><value>Avisar quando uma captura for salva</value></data>
+  <data name="CopiedNotSaved" xml:space="preserve"><value>A imagem foi copiada, mas não foi possível salvá-la na pasta das capturas.</value></data>
+  <data name="SavedNotCopied" xml:space="preserve"><value>A imagem foi salva, mas não foi possível copiá-la.</value></data>
+  <data name="SensitiveEffectLabel" xml:space="preserve"><value>Como ocultar</value></data>
+  <data name="SensitiveEffectNote" xml:space="preserve"><value>A tarja é a opção mais segura: cobre tudo com uma cor só.</value></data>
+  <data name="AboutPrivacy" xml:space="preserve"><value>Captura, leitura de texto e ocultação funcionam só neste PC, sem telemetria. A tradução envia apenas texto, nunca a imagem.</value></data>
+  <data name="OpenData" xml:space="preserve"><value>Abrir pasta de dados</value></data>
+  <data name="OpenLicenses" xml:space="preserve"><value>Licenças</value></data>
 </root>

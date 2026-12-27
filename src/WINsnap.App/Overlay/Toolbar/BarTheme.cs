@@ -1,16 +1,36 @@
 using System.Windows;
 using System.Windows.Media;
 using Microsoft.Win32;
+using WINsnap.Core.Settings;
 
 namespace WINsnap.App.Overlay.Toolbar;
 
-/// <summary>Cores dos painéis do overlay, no tema claro ou escuro do Windows.</summary>
+/// <summary>Cores dos painéis do overlay, no tema claro ou escuro.</summary>
 public static class BarTheme
 {
+    /// <summary>Escolha do usuário nas configurações.</summary>
+    public static AppTheme Choice { get; set; }
+
+    private static bool IsWindowsLight
+    {
+        get
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("AppsUseLightTheme") is not 0;
+        }
+    }
+
+    private static bool IsLight => Choice == AppTheme.System ? IsWindowsLight : Choice == AppTheme.Light;
+
+    /// <summary>O fundo translúcido segue o tema do Windows. Se o do app for outro, o texto sumiria sobre ele: aí o fundo é sólido.</summary>
+    public static void KeepReadable(Window window)
+    {
+        if (IsLight != IsWindowsLight) window.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "ApplicationBackgroundBrush");
+    }
+
     public static void Apply(ResourceDictionary resources)
     {
-        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-        bool light = key?.GetValue("AppsUseLightTheme") is not 0;
+        bool light = IsLight;
         Set("BarBackground", light ? 0xFFF9F9F9 : 0xFF2C2C2C);
         Set("BarText", light ? 0xFF1B1B1B : 0xFFFFFFFF);
         Set("BarBorder", light ? 0xFFD0D0D0 : 0xFF4A4A4A);

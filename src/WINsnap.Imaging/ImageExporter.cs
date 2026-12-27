@@ -1,5 +1,6 @@
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using OpenCvSharp;
 using WINsnap.Core.Imaging;
 using WINsnap.Core.Settings;
 
@@ -8,7 +9,8 @@ namespace WINsnap.Imaging;
 /// <summary>Codifica apenas os pixels finais, sem metadados.</summary>
 public static class ImageExporter
 {
-    private const int JpegQuality = 92;
+    /// <summary>Acima de 100 o WebP não perde nada: letras ficam nítidas e o arquivo ainda é menor que o PNG.</summary>
+    private const int JpegQuality = 92, WebpLossless = 101;
 
     public static BitmapSource ToBitmapSource(PixelBuffer buffer)
     {
@@ -19,6 +21,7 @@ public static class ImageExporter
 
     public static byte[] Encode(PixelBuffer buffer, ImageFormat format)
     {
+        if (format == ImageFormat.Webp) return EncodeWebp(buffer);
         BitmapEncoder encoder = format switch
         {
             ImageFormat.Png => new PngBitmapEncoder(),
@@ -31,10 +34,29 @@ public static class ImageExporter
         return stream.ToArray();
     }
 
-    public static string Extension(ImageFormat format) => format == ImageFormat.Jpeg ? ".jpg" : ".png";
+    public static string Extension(ImageFormat format) => format switch
+    {
+        ImageFormat.Jpeg => ".jpg",
+        ImageFormat.Webp => ".webp",
+        _ => ".png",
+    };
 
     public static ImageFormat FormatFromPath(string path) =>
-        Path.GetExtension(path).ToLowerInvariant() is ".jpg" or ".jpeg" ? ImageFormat.Jpeg : ImageFormat.Png;
+        Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => ImageFormat.Jpeg,
+            ".webp" => ImageFormat.Webp,
+            _ => ImageFormat.Png,
+        };
+
+    private static byte[] EncodeWebp(PixelBuffer buffer)
+    {
+        using var source = Mat.FromPixelData(buffer.Height, buffer.Width, MatType.CV_8UC4, buffer.Data);
+        using var opaque = new Mat();
+        Cv2.CvtColor(source, opaque, ColorConversionCodes.BGRA2BGR);
+        Cv2.ImEncode(".webp", opaque, out var bytes, new ImageEncodingParam(ImwriteFlags.WebPQuality, WebpLossless));
+        return bytes;
+    }
 
     /// <summary>Monta um bloco CF_DIB: cabeçalho de 40 bytes e linhas de baixo para cima.</summary>
     public static byte[] ToDib(PixelBuffer buffer)

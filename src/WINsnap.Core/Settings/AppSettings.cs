@@ -5,7 +5,9 @@ using WINsnap.Core.Detection;
 
 namespace WINsnap.Core.Settings;
 
-public enum ImageFormat { Png, Jpeg }
+public enum ImageFormat { Png, Jpeg, Webp }
+
+public enum AppTheme { System, Light, Dark }
 
 public enum TranslationProvider { DeepL, Ollama }
 
@@ -20,6 +22,12 @@ public sealed record AppSettings
     public string? SaveFolder { get; init; }
     public string FileNamePattern { get; init; } = AppInfo.Name + "_{yyyy-MM-dd}_{HH-mm-ss}";
     public ImageFormat Format { get; init; } = ImageFormat.Png;
+    /// <summary>Copiar também salva na pasta de capturas.</summary>
+    public bool SaveOnCopy { get; init; }
+    /// <summary>Salvar também copia a imagem.</summary>
+    public bool CopyOnSave { get; init; }
+    public bool NotifySaved { get; init; } = true;
+    public AppTheme Theme { get; init; }
     /// <summary>Últimas escolhas de cada ferramenta.</summary>
     public Dictionary<ToolKind, ToolStyle> ToolStyles { get; init; } = [];
     /// <summary>Como os dados sensíveis são ocultados. A tarja é a opção que não pode ser revertida.</summary>

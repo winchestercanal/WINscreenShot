@@ -18,7 +18,7 @@
         <Button Margin="0,12,0,0" Content="{x:Static r:Texts.OpenKeyboardSettings}" Command="{Binding OpenSettingsCommand}" Focusable="False"
                 Visibility="{Binding ShowSettingsButton, Converter={StaticResource Visible}}" />
         <StackPanel Margin="0,24,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button MinWidth="96" Content="{x:Static r:Texts.Save}" Command="{Binding SaveCommand}" Focusable="False" />
+            <Button MinWidth="96" Content="{x:Static r:Texts.Save}" Command="{Binding SaveCommand}" Focusable="False" Style="{DynamicResource AccentButtonStyle}" />
             <Button MinWidth="96" Margin="8,0,0,0" Content="{x:Static r:Texts.Cancel}" Click="OnCancel" Focusable="False" />
         </StackPanel>
     </StackPanel>

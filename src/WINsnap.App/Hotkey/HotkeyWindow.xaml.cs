@@ -1,4 +1,5 @@
 using System.Windows;
+using WINsnap.App.Overlay.Toolbar;
 using System.Windows.Input;
 using WINsnap.Core.Settings;
 
@@ -11,6 +12,7 @@ public partial class HotkeyWindow : Window
     public HotkeyWindow(HotkeyViewModel viewModel)
     {
         InitializeComponent();
+        BarTheme.KeepReadable(this);
         DataContext = _viewModel = viewModel;
         viewModel.CloseRequested += Close;
     }

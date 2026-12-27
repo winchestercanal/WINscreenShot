@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using WINsnap.App.Resources;
+using WINsnap.App.Settings;
+using WINsnap.Core.Annotations;
 using WINsnap.Core.Detection;
 using WINsnap.Core.Settings;
 
@@ -13,8 +14,11 @@ public sealed partial class SensitiveOption(SensitiveKind kind, bool isOn) : Obs
     public string Name => SensitiveNames.Of(kind);
 }
 
-public sealed partial class SensitiveSettingsViewModel(AppSettings settings, Action<Func<AppSettings, AppSettings>> save) : ObservableObject
+public sealed partial class SensitiveSettingsViewModel(AppSettings settings) : ObservableObject, ISettingsPage
 {
+    public string Title => Texts.SensitiveTitle;
+    public string Icon => "\uEA18";
+
     public IReadOnlyList<SensitiveOption> Options { get; } =
         [.. Enum.GetValues<SensitiveKind>().Where(k => k != SensitiveKind.Manual).Select(k => new SensitiveOption(k, !settings.SensitiveOff.Contains(k)))];
 
@@ -22,20 +26,23 @@ public sealed partial class SensitiveSettingsViewModel(AppSettings settings, Act
     [ObservableProperty] private string _patterns = string.Join(Environment.NewLine, settings.SensitivePatterns);
     [ObservableProperty] private string? _error;
 
-    public event Action? CloseRequested;
+    [ObservableProperty] private ToolKind _effect = settings.EffectiveSensitiveEffect;
+    public IReadOnlyList<Choice<ToolKind>> Effects { get; } =
+        [new(ToolKind.Bar, Texts.ToolBar), new(ToolKind.Mosaic, Texts.ToolMosaic), new(ToolKind.Blur, Texts.ToolBlur), new(ToolKind.Eraser, Texts.ToolEraser)];
 
-    [RelayCommand]
-    private void Save()
+    public bool Validate()
     {
-        var patterns = Lines(Patterns);
-        if (patterns.Find(p => SensitiveDetector.TryParsePattern(p) is null) is { } invalid)
-        {
-            Error = string.Format(Texts.PatternInvalid, invalid);
-            return;
-        }
-        save(s => s with { SensitiveOff = [.. Options.Where(o => !o.IsOn).Select(o => o.Kind)], SensitiveTerms = Lines(Terms), SensitivePatterns = patterns });
-        CloseRequested?.Invoke();
+        Error = Lines(Patterns).Find(p => SensitiveDetector.TryParsePattern(p) is null) is { } invalid ? string.Format(Texts.PatternInvalid, invalid) : null;
+        return Error is null;
     }
+
+    public AppSettings Apply(AppSettings s) => s with
+    {
+        SensitiveOff = [.. Options.Where(o => !o.IsOn).Select(o => o.Kind)],
+        SensitiveEffect = Effect,
+        SensitiveTerms = Lines(Terms),
+        SensitivePatterns = Lines(Patterns),
+    };
 
     private static List<string> Lines(string text) => [.. text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct()];
 }
