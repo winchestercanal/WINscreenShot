@@ -73,7 +73,7 @@ A imagem copiada, salva ou fixada é achatada e não guarda o original.
 - O texto é traduzido por parágrafos. Na imagem, o original é apagado pela borracha mágica e a letra diminui se a tradução não couber.
 - Títulos e textos sobre fotos passam por uma segunda leitura local, mais lenta. A tradução mantém a cor, o negrito e as maiúsculas, e ganha um contorno para continuar legível. Letras muito decoradas ainda podem ser lidas errado.
 - **Corrigir a leitura:** clique em um trecho do **Original**, no painel, e digite. **Enter** ou **Traduzir correções** traduz só o que mudou. Um campo vazio deixa aquele trecho como está na imagem. As correções valem para a captura aberta.
-- **DeepL** (padrão): precisa de uma chave de API sua. **Ollama** (opcional): usa um modelo instalado por você, no seu PC ou em outro servidor compatível.
+- **DeepL** (padrão): precisa de uma chave de API sua; a janela de configuração da tradução mostra o passo a passo. O plano gratuito (Developer) dá 1 milhão de caracteres no total, e os termos dele não permitem enviar dados pessoais. **Ollama** (opcional): usa um modelo instalado por você, no seu PC ou em outro servidor compatível.
 - Só o texto é enviado, nunca a imagem. Antes do primeiro envio para cada destino fora deste PC, o app mostra o texto e pede permissão. Isso inclui servidores na rede e modelos de nuvem do Ollama.
 - O que estiver ocultado não é lido nem enviado. Para não enviar um dado, oculte-o antes de traduzir.
 - A chave fica em `settings.json`, criptografada com DPAPI: só a sua conta do Windows neste PC consegue ler.

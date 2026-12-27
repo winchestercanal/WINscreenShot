@@ -158,9 +158,15 @@
   <data name="TranslationProviderLabel" xml:space="preserve"><value>Tradutor</value></data>
   <data name="ProviderDeepL" xml:space="preserve"><value>DeepL (online, com a sua chave)</value></data>
   <data name="ProviderOllama" xml:space="preserve"><value>Ollama (modelo no seu PC)</value></data>
+  <data name="DeepLSteps" xml:space="preserve"><value>Como conseguir a chave (passo a passo)</value></data>
+  <data name="DeepLStep1" xml:space="preserve"><value>Crie uma conta da API: na aba API, plano Developer, clique em “Criar uma conta gratuita”. A conta do tradutor do site não serve. Se estiver nela, saia antes e crie outra.</value></data>
+  <data name="DeepLStep1Link" xml:space="preserve"><value>Abrir os planos da API</value></data>
+  <data name="DeepLStep2" xml:space="preserve"><value>Já com a conta da API, abra a página de chaves e clique em “Criar chave”. Pelo menu do site, o caminho é Conta, aba “Chaves de API e limites”.</value></data>
+  <data name="DeepLStep3" xml:space="preserve"><value>Clique no ícone de copiar ao lado da chave, cole no campo abaixo com Ctrl+V e clique em “Testar”. Se a frase voltar traduzida, clique em “Salvar”.</value></data>
+  <data name="DeepLFreePlan" xml:space="preserve"><value>O plano gratuito traduz 1 milhão de caracteres no total, sem renovar, e os termos do DeepL não permitem enviar dados pessoais nele. Oculte-os antes de traduzir.</value></data>
   <data name="DeepLKeyLabel" xml:space="preserve"><value>Chave da API do DeepL</value></data>
-  <data name="DeepLKeyNote" xml:space="preserve"><value>Crie a chave na sua conta do DeepL e cole aqui. Ela é guardada criptografada neste PC.</value></data>
-  <data name="DeepLKeyPageLink" xml:space="preserve"><value>Abrir a página de chaves no deepl.com</value></data>
+  <data name="DeepLKeyNote" xml:space="preserve"><value>A chave é guardada criptografada neste PC.</value></data>
+  <data name="DeepLKeyPageLink" xml:space="preserve"><value>Abrir a página de chaves</value></data>
   <data name="LinkOpenFailed" xml:space="preserve"><value>Não foi possível abrir o navegador. O endereço é {0}</value></data>
   <data name="DeepLKeySaved" xml:space="preserve"><value>Há uma chave salva e criptografada. Deixe em branco para mantê-la.</value></data>
   <data name="DeepLKeyRemove" xml:space="preserve"><value>Remover a chave salva</value></data>

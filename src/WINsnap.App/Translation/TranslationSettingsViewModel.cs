@@ -10,6 +10,8 @@ namespace WINsnap.App.Translation;
 
 public sealed partial class TranslationSettingsViewModel(AppSettings settings, TranslatorFactory translators, Action<Func<AppSettings, AppSettings>> save, Action<string> openLink) : ObservableObject
 {
+    /// <summary>Planos da API, onde se cria a conta. A conta do tradutor do site não serve.</summary>
+    public const string DeepLPlansPage = "https://www.deepl.com/pt-BR/pro#api";
     /// <summary>Página das chaves na conta. O DeepL pede para entrar ou criar a conta antes, se for preciso.</summary>
     public const string DeepLKeyPage = "https://www.deepl.com/your-account/keys";
     private const string TestPhrase = "Good morning";
@@ -38,6 +40,8 @@ public sealed partial class TranslationSettingsViewModel(AppSettings settings, T
     /// <summary>Chave digitada agora. Vazia mantém a que já está salva.</summary>
     public string NewKey { get; set; } = "";
     public bool HasSavedKey => _hasSavedKey;
+    /// <summary>Quem ainda não tem chave já vê o passo a passo aberto.</summary>
+    public bool ShowSteps { get; set; } = SecretProtector.Unprotect(settings.DeepLKey) is null;
     public string KeyNote => _hasSavedKey && !RemoveKey ? Texts.DeepLKeySaved : Texts.DeepLKeyNote;
     public IReadOnlyList<Language> Languages => Language.Targets;
 
@@ -65,13 +69,13 @@ public sealed partial class TranslationSettingsViewModel(AppSettings settings, T
     }
 
     [RelayCommand]
-    private void OpenKeyPage()
+    private void OpenPage(string address)
     {
-        try { openLink(DeepLKeyPage); }
+        try { openLink(address); }
         catch (Exception e)
         {
             Log.Error("Abrir o navegador", e);
-            Message = string.Format(Texts.LinkOpenFailed, DeepLKeyPage);
+            Message = string.Format(Texts.LinkOpenFailed, address);
         }
     }
 

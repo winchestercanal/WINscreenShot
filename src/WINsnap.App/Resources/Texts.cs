@@ -164,6 +164,12 @@ public static class Texts
     public static string TranslationProviderLabel => Get();
     public static string ProviderDeepL => Get();
     public static string ProviderOllama => Get();
+    public static string DeepLSteps => Get();
+    public static string DeepLStep1 => Get();
+    public static string DeepLStep1Link => Get();
+    public static string DeepLStep2 => Get();
+    public static string DeepLStep3 => Get();
+    public static string DeepLFreePlan => Get();
     public static string DeepLKeyLabel => Get();
     public static string DeepLKeyNote => Get();
     public static string DeepLKeyPageLink => Get();
