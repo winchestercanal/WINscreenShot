@@ -68,4 +68,5 @@
   <data name="OptionIntensity" xml:space="preserve"><value>Intensidade</value></data>
   <data name="OptionBrush" xml:space="preserve"><value>Usar pincel em vez de retângulo</value></data>
   <data name="OptionBrushSize" xml:space="preserve"><value>Largura do pincel</value></data>
+  <data name="NoteHighlighter" xml:space="preserve"><value>Traço reto. Segure Shift para desenhar livre.</value></data>
 </root>

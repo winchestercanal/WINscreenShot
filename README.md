@@ -26,6 +26,7 @@ dotnet run --project tests/WINsnap.Tests
 | V, A, L, R, E, P, M, T, N | Selecionar, seta, linha, retângulo, elipse, caneta, marca-texto, texto, passos (a mesma tecla desliga) |
 | D, Q, B, X | Desfoque, mosaico, tarja sólida, borracha mágica (retângulo ou pincel) |
 | Shift ao desenhar | Quadrado, círculo ou linha em ângulos de 45° |
+| Shift no marca-texto | Traço livre (sem Shift ele é reto) |
 | Duplo clique em um texto | Edita o texto (Esc ou Ctrl+Enter conclui) |
 | Delete | Exclui o objeto selecionado |
 | Ctrl+Z / Ctrl+Y | Desfaz / refaz, sem limite |

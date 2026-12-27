@@ -161,8 +161,7 @@ public sealed class AnnotationEditor
         {
             (Operation.Draw, LineAnnotation l) => l with { End = constrain ? Annotation.Snap45(_start, p) : p },
             (Operation.Draw, BoxAnnotation b) => b with { Box = RectD.FromPoints(_start, constrain ? Annotation.Square(_start, p) : p) },
-            // Com Shift o traço fica reto, útil para o marca-texto.
-            (Operation.Draw, StrokeAnnotation s) when constrain => s with { Points = [_start, Annotation.Snap45(_start, p)] },
+            (Operation.Draw, StrokeAnnotation s) when IsStraight(s, constrain) => s with { Points = [_start, Annotation.Snap45(_start, p)] },
             (Operation.Draw, StrokeAnnotation s) => s.Points[^1].DistanceTo(p) < 1 ? s : s with { Points = s.Points.Add(p) },
             (Operation.Draw, StepAnnotation n) => n with { Center = p },
             (Operation.Move, _) => p == _start ? null : _original!.Move(p.X - _start.X, p.Y - _start.Y),
@@ -170,6 +169,13 @@ public sealed class AnnotationEditor
             _ => _draft,
         };
     }
+
+    /// <summary>
+    /// O marca-texto é reto e Shift o libera; nos outros traços é o contrário. Depois de livre, o marca-texto
+    /// continua livre, para soltar o Shift um instante antes do mouse não apagar o desenho.
+    /// </summary>
+    private static bool IsStraight(StrokeAnnotation s, bool shift) =>
+        s.Kind == ToolKind.Highlighter ? !shift && s.Points.Count <= 2 : shift;
 
     public void PointerUp()
     {

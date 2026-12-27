@@ -74,4 +74,5 @@ public static class Texts
     public static string OptionIntensity => Get();
     public static string OptionBrush => Get();
     public static string OptionBrushSize => Get();
+    public static string NoteHighlighter => Get();
 }

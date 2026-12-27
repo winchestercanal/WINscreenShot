@@ -43,7 +43,7 @@ public class AnnotationTests
         Assert.Equal(created.Id, e.SelectedId);
 
         e.SelectTool(null);
-        var grab = tool switch { ToolKind.Rectangle => new PointD(10, 30), ToolKind.Ellipse => new(10, 35), ToolKind.Step => new(110, 60), _ => new(60, 35) };
+        var grab = tool switch { ToolKind.Rectangle => new PointD(10, 30), ToolKind.Ellipse => new(10, 35), ToolKind.Step => new(110, 60), ToolKind.Highlighter => new(50, 50) /* reto, em 45° */, _ => new(60, 35) };
         Drag(e, grab, grab.Offset(20, 5));
         var moved = Assert.Single(e.Visible);
         Assert.Equal(created.Bounds.Left + 20, moved.Bounds.Left, 6);
@@ -194,6 +194,27 @@ public class AnnotationTests
         e = With(ToolKind.Line);
         Drag(e, new(0, 0), new(100, 8), constrain: true);
         Assert.Equal(0, ((LineAnnotation)e.Visible[0]).End.Y, 6);
+    }
+
+    [Fact]
+    public void Marca_texto_e_reto_e_shift_deixa_livre()
+    {
+        static StrokeAnnotation Draw(ToolKind tool, bool shift, bool releaseEarly = false)
+        {
+            var e = With(tool);
+            e.PointerDown(new(0, 0), 1, true, false);
+            foreach (var p in new PointD[] { new(30, 20), new(60, -15), new(100, 6) }) e.PointerMove(p, shift);
+            if (releaseEarly) e.PointerMove(new(103, 8), false);
+            e.PointerUp();
+            return (StrokeAnnotation)e.Visible[0];
+        }
+        var straight = Draw(ToolKind.Highlighter, shift: false);
+        Assert.Equal(2, straight.Points.Count);
+        Assert.Equal(0, straight.Points[1].Y, 6);
+        Assert.Equal(4, Draw(ToolKind.Highlighter, shift: true).Points.Count);
+        Assert.Equal(5, Draw(ToolKind.Highlighter, shift: true, releaseEarly: true).Points.Count);
+        Assert.Equal(4, Draw(ToolKind.Pen, shift: false).Points.Count);
+        Assert.Equal(2, Draw(ToolKind.Pen, shift: true).Points.Count);
     }
 
     [Fact]

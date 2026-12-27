@@ -26,7 +26,7 @@ public sealed partial class ToolItem(ToolKind? kind, string name, Key key, strin
         new(ToolKind.Rectangle, Texts.ToolRectangle, Key.R, "M2.5,3.5 H13.5 V12.5 H2.5 Z"),
         new(ToolKind.Ellipse, Texts.ToolEllipse, Key.E, "M2,8 A6,5 0 1 1 14,8 A6,5 0 1 1 2,8 Z"),
         new(ToolKind.Pen, Texts.ToolPen, Key.P, "M2,11 C4,4 6,4 7,8 C8,12 10,12 11,8 C11.7,5.2 13,4.5 14,5"),
-        new(ToolKind.Highlighter, Texts.ToolHighlighter, Key.M, "M6,9 L11,2.5 L13.5,4.5 L8.5,11 Z M6,9 L5,12 L8.5,11 M2,14 H14"),
+        new(ToolKind.Highlighter, Texts.ToolHighlighter, Key.M, "M6,9 L11,2.5 L13.5,4.5 L8.5,11 Z M6,9 L5,12 L8.5,11 M2,14 H14", Texts.NoteHighlighter),
         new(ToolKind.Text, Texts.ToolText, Key.T, "M3,5 V3 H13 V5 M8,3 V13 M6,13 H10"),
         new(ToolKind.Step, Texts.ToolStep, Key.N, "M2,8 A6,6 0 1 1 14,8 A6,6 0 1 1 2,8 Z M6.6,6.4 L8.3,5 V11"),
         new(ToolKind.Blur, Texts.ToolBlur, Key.D, "M8,2 C8,2 3.5,7 3.5,10 A4.5,4.5 0 0 0 12.5,10 C12.5,7 8,2 8,2 Z", Texts.NoteReversible),
