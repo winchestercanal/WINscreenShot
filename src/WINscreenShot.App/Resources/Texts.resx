@@ -56,7 +56,7 @@
   <data name="PinClose" xml:space="preserve"><value>Fechar</value></data>
   <data name="PinFailed" xml:space="preserve"><value>Não foi possível fixar a captura.</value></data>
   <data name="ColorCopied" xml:space="preserve"><value>{0} copiado</value></data>
-  <data name="LensTips" xml:space="preserve"><value>Clique: copiar cor&#10;Ctrl+clique: janela</value></data>
+  <data name="LensTips" xml:space="preserve"><value>Clique: copiar cor&#10;Botão direito: janela&#10;Botão do meio: histórico</value></data>
   <data name="ToolBlur" xml:space="preserve"><value>Desfoque</value></data>
   <data name="ToolMosaic" xml:space="preserve"><value>Mosaico</value></data>
   <data name="ToolBar" xml:space="preserve"><value>Tarja sólida</value></data>
@@ -216,4 +216,23 @@
   <data name="AboutChannel" xml:space="preserve"><value>O {0} nasceu no canal do YouTube que explora o universo do Windows. Inscreva-se para ver dicas, tutoriais e novidades.</value></data>
   <data name="OpenChannel" xml:space="preserve"><value>Abrir o canal no YouTube</value></data>
   <data name="OpenLinkFailed" xml:space="preserve"><value>Não foi possível abrir o navegador.</value></data>
+  <data name="PageColors" xml:space="preserve"><value>Cores e cliques</value></data>
+  <data name="ColorUnderMouse" xml:space="preserve"><value>Cor sob o mouse</value></data>
+  <data name="ColorRecent" xml:space="preserve"><value>Copiadas antes</value></data>
+  <data name="ColorHistoryEmpty" xml:space="preserve"><value>As cores que você copiar aparecem aqui.</value></data>
+  <data name="ColorFormatsHint" xml:space="preserve"><value>Clique em um formato para copiar</value></data>
+  <data name="ColorNearest" xml:space="preserve"><value>mais próxima</value></data>
+  <data name="ColorWeb" xml:space="preserve"><value>Web</value></data>
+  <data name="ColorName" xml:space="preserve"><value>Nome</value></data>
+  <data name="LeftClickLabel" xml:space="preserve"><value>Clique com o botão esquerdo</value></data>
+  <data name="ClickCopyColor" xml:space="preserve"><value>Copiar a cor</value></data>
+  <data name="ClickCaptureWindow" xml:space="preserve"><value>Capturar a janela</value></data>
+  <data name="RightClickDoes" xml:space="preserve"><value>O botão direito faz o contrário: {0}. Arrastar continua selecionando uma área.</value></data>
+  <data name="ColorFormatLabel" xml:space="preserve"><value>Formato da cor copiada</value></data>
+  <data name="ColorFormatNote" xml:space="preserve"><value>HCL sai como lch(), a forma que o CSS aceita. CMYK é uma conversão simples, sem perfil de impressão. Web e Nome usam a cor conhecida mais próxima.</value></data>
+  <data name="ColorHistoryLabel" xml:space="preserve"><value>Histórico de cores</value></data>
+  <data name="ColorHistoryNote" xml:space="preserve"><value>Durante a captura, clique com o botão do meio para ver as últimas cores em todos os formatos.</value></data>
+  <data name="ColorHistoryClear" xml:space="preserve"><value>Limpar histórico</value></data>
+  <data name="ColorHistoryClearing" xml:space="preserve"><value>O histórico será apagado quando você salvar.</value></data>
+  <data name="LensTipsWindow" xml:space="preserve"><value>Clique: janela&#10;Botão direito: cor&#10;Botão do meio: histórico</value></data>
 </root>

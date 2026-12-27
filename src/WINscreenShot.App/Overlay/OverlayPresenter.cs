@@ -4,11 +4,14 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using WINscreenShot.App.Palette;
 using WINscreenShot.App.Overlay.Toolbar;
 using WINscreenShot.App.Shell;
 using WINscreenShot.App.Translation;
+using WINscreenShot.Core.Colors;
 using WINscreenShot.Core.Diagnostics;
 using WINscreenShot.Core.Geometry;
+using WINscreenShot.Core.Imaging;
 using WINscreenShot.Core.Overlay;
 using WINscreenShot.Core.Settings;
 using WINscreenShot.Imaging;
@@ -17,12 +20,13 @@ using WINscreenShot.Imaging.Redaction;
 namespace WINscreenShot.App.Overlay;
 
 /// <summary>Mantém uma janela por monitor, reutilizada entre capturas.</summary>
-public sealed class OverlayPresenter(SettingsStore settings)
+public sealed class OverlayPresenter(SettingsStore settings, ColorHistory history)
 {
     private readonly List<OverlayWindow> _windows = [];
     private int _active;
     private ToolbarViewModel? _toolbar;
     private TranslationPanelViewModel? _translation;
+    private ColorPanelViewModel? _colors;
     private OverlaySession? _session;
 
     public event Action<Key, ModifierKeys>? KeyPressed;
@@ -30,6 +34,11 @@ public sealed class OverlayPresenter(SettingsStore settings)
     public event Action<TranslationAction>? TranslationRequested;
     /// <summary>O usuário corrigiu um texto lido: leitura e correção.</summary>
     public event Action<string, string>? OriginalCorrected;
+
+    /// <summary>Um formato foi escolhido no painel de cores.</summary>
+    public event Action<PixelColor, ColorFormat>? ColorRequested;
+
+    public void CopyPaletteColor() => _colors?.CopyDefault();
 
     /// <returns>false se a tecla não aciona nenhuma ferramenta.</returns>
     public bool SelectToolByKey(Key key) => _toolbar?.SelectByKey(key) == true;
@@ -63,11 +72,13 @@ public sealed class OverlayPresenter(SettingsStore settings)
             session.Changed += toolbar.Refresh;
             var translation = _translation = new TranslationPanelViewModel(session, settings, a => TranslationRequested?.Invoke(a), (read, text) => OriginalCorrected?.Invoke(read, text));
             session.Changed += translation.Refresh;
+            var colors = _colors = new ColorPanelViewModel(session, history, (c, f) => ColorRequested?.Invoke(c, f));
+            session.Changed += colors.Refresh;
         }
         var frames = session.Screen.Frames;
         var images = await Task.WhenAll(frames.Select(f => Task.Run(() => ImageExporter.ToBitmapSource(f.Pixels))));
         long start = Stopwatch.GetTimestamp();
-        for (int i = 0; i < _active; i++) _windows[i].Attach(session, redactions, _toolbar!, _translation!, frames[i], images[i]);
+        for (int i = 0; i < _active; i++) _windows[i].Attach(session, redactions, _toolbar!, _translation!, _colors!, frames[i], images[i]);
         double attached = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         await FramePresentedAsync();
         Log.Info($"Janelas preparadas em {attached:0} ms, desenhadas em {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
@@ -124,6 +135,7 @@ public sealed class OverlayPresenter(SettingsStore settings)
         }
         _toolbar = null;
         _translation = null;
+        _colors = null;
         _session = null;
     }
 

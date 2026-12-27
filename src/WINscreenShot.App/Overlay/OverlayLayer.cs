@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WINscreenShot.App.Resources;
 using WINscreenShot.Core.Annotations;
+using WINscreenShot.Core.Colors;
 using WINscreenShot.Core.Geometry;
 using WINscreenShot.Core.Ocr;
 using WINscreenShot.Core.Overlay;
@@ -17,7 +18,7 @@ namespace WINscreenShot.App.Overlay;
 public sealed class OverlayLayer : FrameworkElement
 {
     private const int LensRadius = 8, LensPixels = LensRadius * 2 + 1;
-    private const double LensZoom = 8, LensSize = LensPixels * LensZoom, LensGap = 20, Padding = 8;
+    private const double LensZoom = 8, LensSize = LensPixels * LensZoom, LensGap = 20, Padding = 8, WideLens = 204;
 
     private static readonly Brush Dim = Frozen(Color.FromArgb(120, 0, 0, 0));
     private static readonly Brush Panel = Frozen(Color.FromArgb(235, 32, 32, 32));
@@ -220,10 +221,10 @@ public sealed class OverlayLayer : FrameworkElement
         UpdateLens(cursor);
         var color = _session!.Screen.ColorAt(cursor);
         var position = Text($"{cursor.X}, {cursor.Y}");
-        var hex = Text(color?.ToString() ?? "");
-        var tips = Text(_session.IsTextCapture ? Texts.LensTextTips : _session.IsTranslateCapture ? Texts.LensTranslateTips : Texts.LensTips, 11);
+        var hex = Text(color is { } shown ? ColorText.Format(shown, _session.ColorFormat) : "");
+        var tips = Text(_session.IsTextCapture ? Texts.LensTextTips : _session.IsTranslateCapture ? Texts.LensTranslateTips : _session.LeftClick == ClickAction.CopyColor ? Texts.LensTips : Texts.LensTipsWindow, 11);
         tips.SetForegroundBrush(TipBrush);
-        double textHeight = position.Height + hex.Height + tips.Height + Padding * 2, w = LensSize, h = LensSize + textHeight;
+        double textHeight = position.Height + hex.Height + tips.Height + Padding * 2, w = _session.ColorFormat == ColorFormat.Hex ? LensSize : WideLens, h = LensSize + textHeight; // largura fixa: o texto muda a cada pixel
         var (x, y) = view.ToDip(cursor);
         double left = x + LensGap + w > full.Width ? x - LensGap - w : x + LensGap;
         double top = y + LensGap + h > full.Height ? y - LensGap - h : y + LensGap;
@@ -233,10 +234,11 @@ public sealed class OverlayLayer : FrameworkElement
         var box = new Rect(left, top, w, h);
         dc.PushClip(new RectangleGeometry(box, 6, 6));
         dc.DrawRectangle(Panel, null, box);
-        dc.DrawImage(_lens, new Rect(left, top, w, LensSize));
+        double lens = Snap(left + (w - LensSize) / 2);
+        dc.DrawImage(_lens, new Rect(lens, top, LensSize, LensSize));
         dc.Pop();
         dc.DrawRoundedRectangle(null, PanelBorder, box, 6, 6);
-        var center = new Rect(left + LensRadius * LensZoom, top + LensRadius * LensZoom, LensZoom, LensZoom);
+        var center = new Rect(lens + LensRadius * LensZoom, top + LensRadius * LensZoom, LensZoom, LensZoom);
         dc.DrawRectangle(null, LensMarkShadow, center);
         dc.DrawRectangle(null, LensMark, center);
 

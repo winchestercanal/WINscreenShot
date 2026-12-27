@@ -70,6 +70,22 @@
                 <CheckBox Content="{x:Static r:Texts.NotifySaved}" IsChecked="{Binding NotifySaved}" />
             </StackPanel>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type s:ColorsPage}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Label}" Margin="0,0,0,6" Text="{x:Static r:Texts.LeftClickLabel}" />
+                <ComboBox Width="260" HorizontalAlignment="Left" ItemsSource="{Binding Clicks}" SelectedValue="{Binding LeftClick}" SelectedValuePath="Value" DisplayMemberPath="Name"
+                          AutomationProperties.Name="{x:Static r:Texts.LeftClickLabel}" />
+                <TextBlock Style="{StaticResource Note}" Text="{Binding RightClick}" />
+                <TextBlock Style="{StaticResource Label}" Text="{x:Static r:Texts.ColorFormatLabel}" />
+                <ComboBox Width="260" HorizontalAlignment="Left" ItemsSource="{Binding Formats}" SelectedValue="{Binding Format}" SelectedValuePath="Value" DisplayMemberPath="Name"
+                          AutomationProperties.Name="{x:Static r:Texts.ColorFormatLabel}" />
+                <TextBlock Style="{StaticResource Note}" Text="{Binding Example}" />
+                <TextBlock Style="{StaticResource Note}" Margin="0,2,0,0" Text="{x:Static r:Texts.ColorFormatNote}" />
+                <TextBlock Style="{StaticResource Label}" Text="{x:Static r:Texts.ColorHistoryLabel}" />
+                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,10" Text="{Binding ClearNote}" />
+                <Button Content="{x:Static r:Texts.ColorHistoryClear}" Command="{Binding ClearCommand}" />
+            </StackPanel>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type p:SensitiveSettingsViewModel}"><p:SensitiveSettingsView /></DataTemplate>
         <DataTemplate DataType="{x:Type o:OcrLanguagesViewModel}"><o:OcrLanguagesView /></DataTemplate>
         <DataTemplate DataType="{x:Type t:TranslationSettingsViewModel}"><t:TranslationSettingsView /></DataTemplate>

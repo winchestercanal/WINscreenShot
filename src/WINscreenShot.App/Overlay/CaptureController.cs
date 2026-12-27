@@ -10,6 +10,7 @@ using WINscreenShot.App.Translation;
 using WINscreenShot.Capture;
 using WINscreenShot.Core.Annotations;
 using WINscreenShot.Core.Detection;
+using WINscreenShot.Core.Colors;
 using WINscreenShot.Core.Diagnostics;
 using WINscreenShot.Core.Geometry;
 using WINscreenShot.Core.Imaging;
@@ -31,6 +32,7 @@ public sealed class CaptureController
     private readonly OverlayPresenter _overlay;
     private readonly CaptureExporter _exporter;
     private readonly SettingsStore _settings;
+    private readonly ColorHistory _colors;
     private OverlaySession? _session;
     private RedactionLayer? _redactions;
     private readonly IOcrEngine _ocr;
@@ -45,18 +47,20 @@ public sealed class CaptureController
     private Task<bool> _scan = Task.FromResult(true);
     private bool _busy, _reading;
 
-    public CaptureController(IScreenCapturer capturer, OverlayPresenter overlay, CaptureExporter exporter, SettingsStore settings, IOcrEngine ocr, IOcrEngine styled, SensitiveScanner scanner)
+    public CaptureController(IScreenCapturer capturer, OverlayPresenter overlay, CaptureExporter exporter, SettingsStore settings, ColorHistory colors, IOcrEngine ocr, IOcrEngine styled, SensitiveScanner scanner)
     {
         _capturer = capturer;
         _overlay = overlay;
         _exporter = exporter;
         _settings = settings;
+        _colors = colors;
         _ocr = ocr;
         _styled = styled;
         _scanner = scanner;
         _translation = new TranslationFlow(settings, _translators);
         overlay.TranslationRequested += RunTranslation;
         overlay.OriginalCorrected += _translation.Correct;
+        overlay.ColorRequested += (color, format) => _ = CopyColorAsync(color, format);
         overlay.KeyPressed += OnKey;
         overlay.ActionRequested += Run;
     }
@@ -99,7 +103,7 @@ public sealed class CaptureController
             double captured = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             _session = NewSession(screen, windows, kind);
             _redactions = new RedactionLayer(screen, e => Log.Error("Ocultação", e));
-            _session.ColorPicked += color => _ = CopyColorAsync(color);
+            _session.ColorPicked += color => _ = CopyColorAsync(color, _session.ColorFormat);
             _session.TextNeeded += () => _ = ReadTextAsync();
             _session.ScanNeeded += () => { if (_scan.IsCompleted) _scan = ScanAsync(); };
             _session.TranslationNeeded += () => _ = TranslateAsync();
@@ -131,6 +135,7 @@ public sealed class CaptureController
         switch (key, modifiers)
         {
             case (Key.Escape, _): if (!session.Escape()) Finish(); break;
+            case (Key.C, ModifierKeys.Control) when session.Palette is not null: _overlay.CopyPaletteColor(); break;
             case (Key.C, ModifierKeys.Control): Run(OverlayAction.Copy); break;
             case (Key.S, ModifierKeys.Control): Run(OverlayAction.Save); break;
             case (Key.P, ModifierKeys.Control): Run(OverlayAction.Pin); break;
@@ -224,24 +229,28 @@ public sealed class CaptureController
     {
         var settings = _settings.Current;
         var editor = new AnnotationEditor(settings.ToolStyles, AnnotationRenderer.MeasureText);
-        return new(screen, windows, NativeMethods.CursorPosition, editor, new SensitiveReview(editor, settings.EffectiveSensitiveEffect, settings.SensitiveOff)) { IsTextCapture = kind == CaptureKind.Text, IsTranslateCapture = kind == CaptureKind.Translation };
+        return new(screen, windows, NativeMethods.CursorPosition, editor, new SensitiveReview(editor, settings.EffectiveSensitiveEffect, settings.SensitiveOff)) { IsTextCapture = kind == CaptureKind.Text, IsTranslateCapture = kind == CaptureKind.Translation, LeftClick = settings.LeftClick, ColorFormat = settings.ColorFormat };
     }
 
-    private async Task CopyColorAsync(PixelColor color)
+    private async Task CopyColorAsync(PixelColor color, ColorFormat format)
     {
         if (_session is not { } session) return;
         var monitor = MonitorLayout.At(session.Monitors, session.Cursor);
         Finish();
         try
         {
-            await _exporter.CopyTextAsync(color.ToString());
-            Toast.Show(string.Format(Texts.ColorCopied, color), color, session.Cursor, monitor);
+            string text = ColorText.Format(color, format);
+            await _exporter.CopyTextAsync(text);
+            Toast.Show(string.Format(Texts.ColorCopied, text), color, session.Cursor, monitor);
         }
         catch (Exception e)
         {
             Log.Error("Cópia da cor", e);
             Failed?.Invoke(Texts.CopyFailed);
+            return;
         }
+        try { _colors.Add(color); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Histórico de cores", e); }
     }
 
     /// <summary>Lê a área do modo Texto. Se ela mudar durante a leitura, lê de novo.</summary>

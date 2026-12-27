@@ -1,7 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using WINscreenShot.Core.Annotations;
+using WINscreenShot.Core.Colors;
 using WINscreenShot.Core.Detection;
+using WINscreenShot.Core.Overlay;
 
 namespace WINscreenShot.Core.Settings;
 
@@ -28,6 +30,9 @@ public sealed record AppSettings
     public bool CopyOnSave { get; init; }
     public bool NotifySaved { get; init; } = true;
     public AppTheme Theme { get; init; }
+    /// <summary>O que o clique esquerdo faz antes de haver seleção; o direito faz a outra ação.</summary>
+    public ClickAction LeftClick { get; init; }
+    public ColorFormat ColorFormat { get; init; }
     /// <summary>Últimas escolhas de cada ferramenta.</summary>
     public Dictionary<ToolKind, ToolStyle> ToolStyles { get; init; } = [];
     /// <summary>Como os dados sensíveis são ocultados. A tarja é a opção que não pode ser revertida.</summary>

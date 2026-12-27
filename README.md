@@ -30,15 +30,16 @@ Os arquivos saem em `artifacts`. Já incluem o .NET, então quem recebe não ins
 
 ## Configurações
 
-"Configurações…", no menu da bandeja, reúne tema, atalhos, pasta, nome e formato dos arquivos (PNG, JPG ou WebP sem perda), o que fazer ao concluir, dados sensíveis, idiomas da leitura e tradução. Nada muda até **Salvar**.
+"Configurações…", no menu da bandeja, reúne tema, atalhos, ações dos cliques, formato da cor, pasta, nome e formato dos arquivos (PNG, JPG ou WebP sem perda), o que fazer ao concluir, dados sensíveis, idiomas da leitura e tradução. Nada muda até **Salvar**.
 
 ## Teclas no overlay
 
 | Tecla | Ação |
 |---|---|
-| Clique | Copia o código hex da cor do pixel e fecha |
+| Clique | Copia a cor do pixel, no formato escolhido nas configurações (HEX por padrão), e fecha |
+| Botão direito | Seleciona a janela destacada |
+| Botão do meio | Abre o histórico de cores, com todos os formatos |
 | Arrastar | Seleciona uma área |
-| Ctrl+clique | Seleciona a janela destacada |
 | V, A, L, R, E, P, M, T, N | Selecionar, seta, linha, retângulo, elipse, caneta, marca-texto, texto, passos (a mesma tecla desliga) |
 | D, Q, B, X | Desfoque, mosaico, tarja sólida, borracha mágica (retângulo ou pincel) |
 | O | Modo Texto: arraste sobre as palavras, duplo clique pega uma, Ctrl+A todas, Ctrl+C copia o texto |
@@ -57,6 +58,13 @@ Os arquivos saem em `artifacts`. Já incluem o .NET, então quem recebe não ins
 | Ctrl+P | Fixa na tela (duplo clique ou Esc fecha a janela fixada) |
 | F12 | Salvar como |
 | Esc | Sai do texto, da ferramenta, do objeto e do zoom; depois fecha |
+
+## Cores
+
+- O painel do botão do meio mostra a cor sob o mouse e as 24 últimas copiadas. Clicar em um formato copia e fecha; **Ctrl+C** copia no formato padrão.
+- Formatos: HEX, RGB, HSL, HSV, HCL (como `lch()`, aceito pelo CSS), CMYK, cor web (nome do CSS) e nome em português.
+- CMYK é uma conversão direta, sem perfil de impressão. Cor web e nome usam a cor conhecida mais próxima, e o painel avisa quando não é exata.
+- O histórico fica em `cores.json`, na pasta de dados, e pode ser apagado nas configurações, na página "Cores e cliques". Lá também dá para inverter os botões esquerdo e direito.
 
 ## Ocultar informações
 

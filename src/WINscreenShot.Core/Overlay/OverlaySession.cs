@@ -1,4 +1,5 @@
 using WINscreenShot.Core.Annotations;
+using WINscreenShot.Core.Colors;
 using WINscreenShot.Core.Detection;
 using WINscreenShot.Core.Geometry;
 using WINscreenShot.Core.Imaging;
@@ -6,6 +7,9 @@ using WINscreenShot.Core.Ocr;
 using WINscreenShot.Core.Translation;
 
 namespace WINscreenShot.Core.Overlay;
+
+/// <summary>O que um clique sem arrastar faz antes de haver seleção.</summary>
+public enum ClickAction { CopyColor, CaptureWindow }
 
 public enum CursorShape { Cross, Text, Hand, Move, Horizontal, Vertical, DiagonalDown, DiagonalUp }
 
@@ -22,7 +26,7 @@ public sealed class OverlaySession
     private PixelPoint? _pressed;
     private PointD? _areaStart;
     private PixelRect? _scanned, _translated;
-    private bool _pickWindow, _dragging, _dragView, _selectingText;
+    private bool _dragging, _dragView, _selectingText;
 
     /// <param name="windows">Janelas visíveis, da frente para trás.</param>
     public OverlaySession(FrozenScreen screen, IReadOnlyList<PixelRect> windows, PixelPoint cursor, AnnotationEditor annotations, SensitiveReview? review = null)
@@ -60,6 +64,14 @@ public sealed class OverlaySession
     public bool IsTextCapture { get; init; }
     /// <summary>Captura aberta pelo atalho de tradução: definir a área já traduz.</summary>
     public bool IsTranslateCapture { get; init; }
+    /// <summary>Ação do botão esquerdo; o direito faz a outra.</summary>
+    public ClickAction LeftClick { get; init; }
+    /// <summary>Formato em que a cor é mostrada e copiada.</summary>
+    public ColorFormat ColorFormat { get; init; }
+    /// <summary>Cor sob o mouse quando o painel de cores foi aberto; nulo com ele fechado.</summary>
+    public PixelColor? Palette { get; private set; }
+    /// <summary>Ponto da tela onde o painel de cores foi pedido.</summary>
+    public PixelPoint PaletteAt { get; private set; }
     /// <summary>Painel da tradução aberto. Não é um modo: as ferramentas continuam funcionando.</summary>
     public bool TranslationOpen { get; private set; }
     public TranslationState Translation { get; private set; } = TranslationState.Reading;
@@ -80,7 +92,7 @@ public sealed class OverlaySession
 
     public PixelRect? Selection => _editor.Selection;
     public bool IsEditing => _editor.IsEditing;
-    public bool ShowMagnifier => Selection is null || IsEditing;
+    public bool ShowMagnifier => Palette is null && (Selection is null || IsEditing);
     public bool ShowToolbar => Selection is not null && !IsEditing && !IsTextCapture;
 
     /// <summary>Área que as ações usam: a seleção ou, antes dela, o alvo destacado.</summary>
@@ -88,15 +100,15 @@ public sealed class OverlaySession
 
     private static PointD Center(PixelPoint p) => new(p.X + 0.5, p.Y + 0.5);
 
-    /// <param name="pickWindow">Ctrl pressionado: o clique seleciona a janela destacada em vez de copiar a cor.</param>
-    public void PointerDown(PixelPoint p, bool isDoubleClick = false, bool pickWindow = false)
+    public void PointerDown(PixelPoint p, bool isDoubleClick = false)
     {
+        if (ClosePalette()) return; // clicar fora só fecha o painel
         _dragView = MonitorLayout.At(Monitors, p) == View.Monitor;
         _dragging = true;
         p = Cursor = ToImage(p);
         Error = null;
         var handle = SelectionHandleAt(p);
-        if (Selection is null) (_pressed, _pickWindow) = (p, pickWindow);
+        if (Selection is null) _pressed = p;
         else if (RemoveButtonAt(Center(p)) is null && handle is not (SelectionHandle.None or SelectionHandle.Move) && (TextMode || ReviewMode || Annotations.HandleAt(Center(p), ReachAtCursor) is null))
         {
             Annotations.FinishText();
@@ -115,7 +127,7 @@ public sealed class OverlaySession
     public void PointerMove(PixelPoint p, bool constrain = false)
     {
         p = ToImage(p);
-        if (p == Cursor) return;
+        if (p == Cursor || Palette is not null) return;
         Cursor = p;
         if (_pressed is { } start && IsDrag(start, p))
         {
@@ -139,25 +151,70 @@ public sealed class OverlaySession
         ReleaseReview();
         bool click = _pressed is not null && Selection is null;
         _pressed = null;
-        if (click && !_pickWindow && !IsTextCapture && !IsTranslateCapture && Screen.ColorAt(p) is { } color)
+        if (click)
         {
-            ColorPicked?.Invoke(color);
+            Click(p, LeftClick);
             return;
         }
-        if (click && FindTarget(p) is { } target)
-        {
-            _editor.Set(target);
-            ToolbarMonitor = MonitorLayout.At(Monitors, p);
-        }
-        bool areaChanged = click || _editor.IsEditing;
+        bool areaChanged = _editor.IsEditing;
         if (_editor.IsEditing) ToolbarMonitor = MonitorLayout.At(Monitors, p);
         _editor.End();
         Annotations.PointerUp();
         Hover = Selection is null ? FindTarget(p) : null;
         if (areaChanged) AreaChanged();
         Notify();
-        if (areaChanged && IsTextCapture && Selection is not null) TextAreaChosen?.Invoke();
-        if (areaChanged && IsTranslateCapture && Selection is not null && _translated is null) RequestTranslation();
+        if (areaChanged) AreaChosen();
+    }
+
+    /// <summary>Clique com o botão direito: só vale antes de haver seleção.</summary>
+    public void RightClick(PixelPoint p)
+    {
+        if (ClosePalette() || Selection is not null || _pressed is not null || IsEditing) return;
+        PointerMove(p);
+        Click(Cursor, LeftClick == ClickAction.CopyColor ? ClickAction.CaptureWindow : ClickAction.CopyColor);
+    }
+
+    /// <summary>As capturas de texto e de tradução não usam cor: nelas, qualquer clique escolhe a janela.</summary>
+    private void Click(PixelPoint p, ClickAction action)
+    {
+        if (action == ClickAction.CopyColor && !IsTextCapture && !IsTranslateCapture && Screen.ColorAt(p) is { } color)
+        {
+            ColorPicked?.Invoke(color);
+            return;
+        }
+        if (FindTarget(p) is not { } target) return;
+        _editor.Set(target);
+        ToolbarMonitor = MonitorLayout.At(Monitors, p);
+        Hover = null;
+        AreaChanged();
+        Notify();
+        AreaChosen();
+    }
+
+    /// <summary>Abre o painel de cores com o pixel sob o mouse.</summary>
+    public void OpenPalette(PixelPoint p)
+    {
+        if (_pressed is not null || IsEditing || Annotations.IsDragging) return;
+        ClosePalette();
+        PointerMove(p);
+        if (Screen.ColorAt(Cursor) is not { } color) return;
+        (Palette, PaletteAt) = (color, p);
+        Notify();
+    }
+
+    /// <returns>false se ele já estava fechado.</returns>
+    public bool ClosePalette()
+    {
+        if (Palette is null) return false;
+        Palette = null;
+        Notify();
+        return true;
+    }
+
+    private void AreaChosen()
+    {
+        if (IsTextCapture && Selection is not null) TextAreaChosen?.Invoke();
+        if (IsTranslateCapture && Selection is not null && _translated is null) RequestTranslation();
     }
 
     /// <summary>Cancela um arrasto em andamento. Retorna false se não havia nenhum.</summary>
@@ -177,7 +234,7 @@ public sealed class OverlaySession
     /// <summary>Esc: cancela o arrasto, sai do texto, da ferramenta e do zoom. Retorna false quando a captura deve fechar.</summary>
     public bool Escape()
     {
-        if (CancelPointer()) return true;
+        if (ClosePalette() || CancelPointer()) return true;
         if (Text is { HasSelection: true }) Text.Clear();
         else if (TextMode || ReviewMode) LeaveModes();
         else if (!Annotations.Escape())
@@ -360,7 +417,7 @@ public sealed class OverlaySession
     /// <summary>Scroll do mouse: só depois de haver uma seleção.</summary>
     public void Zoom(PixelPoint screen, int steps)
     {
-        if (Selection is null || IsEditing) return;
+        if (Selection is null || IsEditing || Palette is not null) return;
         View.Step(MonitorLayout.At(Monitors, screen), screen, steps);
         Cursor = ToImage(screen);
         Notify();

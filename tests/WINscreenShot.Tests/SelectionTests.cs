@@ -96,29 +96,76 @@ public class SelectionTests
         Assert.Equal(new PixelRect(1, 2, 30, 40), e.Selection);
     }
 
-    private static OverlaySession Session(params PixelRect[] windows)
+    private static OverlaySession Session(params PixelRect[] windows) => Session(windows, ClickAction.CopyColor);
+
+    private static OverlaySession Session(PixelRect[] windows, ClickAction left)
     {
         MonitorFrame Frame(PixelRect r, double scale) => new(new(1, "m", r, scale, false), new PixelBuffer(r.Width, r.Height));
-        return new(new FrozenScreen([Frame(new(0, 0, 400, 300), 1), Frame(new(-300, 0, 300, 300), 1.5)]), windows, new(5, 5), AnnotationTests.Editor());
+        return new(new FrozenScreen([Frame(new(0, 0, 400, 300), 1), Frame(new(-300, 0, 300, 300), 1.5)]), windows, new(5, 5), AnnotationTests.Editor()) { LeftClick = left };
     }
 
     [Fact]
-    public void Ctrl_clique_captura_a_janela_da_frente_recortada_na_tela()
+    public void Botao_direito_captura_a_janela_da_frente_recortada_na_tela()
     {
         var s = Session(new PixelRect(350, 50, 200, 100), new PixelRect(300, 0, 100, 300));
         s.PointerMove(new(360, 60));
-        s.PointerDown(new(360, 60), pickWindow: true);
-        s.PointerUp(new(361, 61));
+        s.ColorPicked += _ => Assert.Fail("não deveria copiar");
+        s.RightClick(new(361, 61));
         Assert.Equal(new PixelRect(350, 50, 50, 100), s.Selection);
     }
 
     [Fact]
-    public void Ctrl_clique_sem_janela_captura_o_monitor()
+    public void Botao_direito_sem_janela_captura_o_monitor()
     {
         var s = Session();
-        s.PointerDown(new(-10, 10), pickWindow: true);
-        s.PointerUp(new(-10, 10));
+        s.RightClick(new(-10, 10));
         Assert.Equal(new PixelRect(-300, 0, 300, 300), s.Selection);
+    }
+
+    [Fact]
+    public void Botao_direito_nao_mexe_em_uma_selecao_pronta()
+    {
+        var s = Session(new PixelRect(0, 0, 100, 100));
+        s.PointerDown(new(150, 150));
+        s.PointerUp(new(250, 250));
+        s.RightClick(new(20, 20));
+        Assert.Equal(new PixelRect(150, 150, 101, 101), s.Selection);
+    }
+
+    [Fact]
+    public void Cliques_invertidos_trocam_as_acoes()
+    {
+        var s = Session([new PixelRect(0, 0, 100, 100)], ClickAction.CaptureWindow);
+        int colors = 0;
+        s.ColorPicked += _ => colors++;
+        s.RightClick(new(20, 20));
+        Assert.Equal(1, colors);
+        Assert.Null(s.Selection);
+        s.PointerDown(new(20, 20));
+        s.PointerUp(new(20, 20));
+        Assert.Equal(1, colors);
+        Assert.Equal(new PixelRect(0, 0, 100, 100), s.Selection);
+    }
+
+    [Fact]
+    public void Painel_de_cores_abre_no_pixel_e_clicar_fora_so_fecha()
+    {
+        var s = Session(new PixelRect(0, 0, 100, 100));
+        s.ColorPicked += _ => Assert.Fail("não deveria copiar");
+        s.OpenPalette(new(30, 20));
+        Assert.Equal(s.Screen.ColorAt(new(30, 20)), s.Palette);
+        Assert.False(s.ShowMagnifier);
+        s.PointerMove(new(200, 200));
+        Assert.Equal(new PixelPoint(30, 20), s.Cursor);
+        s.PointerDown(new(200, 200));
+        s.PointerUp(new(200, 200));
+        Assert.Null(s.Palette);
+        Assert.Null(s.Selection);
+
+        s.OpenPalette(new(30, 20));
+        Assert.True(s.Escape());
+        Assert.Null(s.Palette);
+        Assert.False(s.Escape());
     }
 
     [Fact]

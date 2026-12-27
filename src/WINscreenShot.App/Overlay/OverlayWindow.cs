@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using WINscreenShot.App.Palette;
 using WINscreenShot.App.Overlay.Toolbar;
 using WINscreenShot.App.Translation;
 using WINscreenShot.Core;
@@ -23,11 +24,15 @@ public sealed class OverlayWindow : Window
     private readonly ToolbarView _toolbar = new() { Visibility = Visibility.Collapsed };
     private readonly InlineTextEditor _text = new();
     private readonly TranslationPanel _translation = new() { Visibility = Visibility.Collapsed };
+    private readonly ColorPanel _colors = new() { Visibility = Visibility.Collapsed };
     private double _scale = 1;
     private readonly nint _handle;
     private OverlaySession? _session;
     private bool _panning;
+    /// <summary>Onde o botão direito ou o do meio foi pressionado, enquanto ainda pode ser um clique.</summary>
+    private (MouseButton Button, PixelPoint At)? _click;
     private int _wheel;
+    private const double ClickReachDip = 4;
 
     public OverlayWindow()
     {
@@ -41,7 +46,7 @@ public sealed class OverlayWindow : Window
         Background = Brushes.Black;
         UseLayoutRounding = true;
         RenderOptions.SetBitmapScalingMode(_image, BitmapScalingMode.NearestNeighbor);
-        Content = new Grid { Children = { _image, _layer, new Canvas { Children = { _text, _translation, _toolbar } } } };
+        Content = new Grid { Children = { _image, _layer, new Canvas { Children = { _text, _translation, _toolbar, _colors } } } };
         _handle = new WindowInteropHelper(this).EnsureHandle();
         SetAttribute(DWMWA_TRANSITIONS_FORCEDISABLED, true);
     }
@@ -51,7 +56,7 @@ public sealed class OverlayWindow : Window
     public MonitorInfo? Monitor { get; private set; }
 
     /// <summary>Prepara e mostra a janela ainda invisível ao usuário (oculta pelo DWM).</summary>
-    public void Attach(OverlaySession session, RedactionLayer redactions, ToolbarViewModel toolbar, TranslationPanelViewModel translation, MonitorFrame frame, BitmapSource image)
+    public void Attach(OverlaySession session, RedactionLayer redactions, ToolbarViewModel toolbar, TranslationPanelViewModel translation, ColorPanelViewModel colors, MonitorFrame frame, BitmapSource image)
     {
         Detach();
         Monitor = frame.Monitor;
@@ -69,6 +74,8 @@ public sealed class OverlayWindow : Window
         _toolbar.ApplyTheme();
         _translation.DataContext = translation;
         _translation.ApplyTheme();
+        _colors.DataContext = colors;
+        _colors.ApplyTheme();
         OnSessionChanged();
     }
 
@@ -77,6 +84,7 @@ public sealed class OverlayWindow : Window
         if (_session is not null) _session.Changed -= OnSessionChanged;
         _session = null;
         _panning = false;
+        _click = null;
         _image.Source = null;
         _layer.Detach();
         _text.Attach(null);
@@ -84,6 +92,8 @@ public sealed class OverlayWindow : Window
         _toolbar.Visibility = Visibility.Collapsed;
         _translation.DataContext = null;
         _translation.Visibility = Visibility.Collapsed;
+        _colors.DataContext = null;
+        _colors.Visibility = Visibility.Collapsed;
     }
 
     public void SetCloaked(bool cloaked) => SetAttribute(DWMWA_CLOAK, cloaked);
@@ -112,8 +122,9 @@ public sealed class OverlayWindow : Window
         if (_session is null) return;
         LeaveTextBox();
         _panning = false;
+        _click = null;
         CaptureMouse();
-        _session.PointerDown(MessagePosition, e.ClickCount == 2, Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
+        _session.PointerDown(MessagePosition, e.ClickCount == 2);
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -122,21 +133,30 @@ public sealed class OverlayWindow : Window
         else _session?.PointerMove(MessagePosition, Constrain);
     }
 
-    /// <summary>O botão do meio arrasta a imagem ampliada.</summary>
+    private bool IsOverPanel => _toolbar.IsMouseOver || _translation.IsMouseOver || _colors.IsMouseOver;
+
+    /// <summary>Direito e do meio agem ao soltar: fechar a captura antes mandaria o fim do clique para o programa de baixo. Com zoom, arrastar com o do meio move a imagem.</summary>
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
         base.OnMouseDown(e);
-        if (e.ChangedButton != MouseButton.Middle || IsMouseCaptured || _session is not { View.IsZoomed: true } session) return;
-        _panning = CaptureMouse();
+        if (e.ChangedButton is not (MouseButton.Middle or MouseButton.Right) || IsMouseCaptured || IsOverPanel || _session is not { } session || !CaptureMouse()) return;
+        LeaveTextBox();
+        _click = (e.ChangedButton, MessagePosition);
+        if (e.ChangedButton != MouseButton.Middle || !session.View.IsZoomed) return;
+        _panning = true;
         session.BeginPan(MessagePosition);
     }
 
     protected override void OnMouseUp(MouseButtonEventArgs e)
     {
         base.OnMouseUp(e);
-        if (e.ChangedButton != MouseButton.Middle || !_panning) return;
-        _panning = false;
+        if (_click is not { } click || click.Button != e.ChangedButton) return;
+        (_click, _panning) = (null, false);
         ReleaseMouseCapture();
+        var p = MessagePosition;
+        if (Math.Max(Math.Abs(p.X - click.At.X), Math.Abs(p.Y - click.At.Y)) >= ClickReachDip * _scale) return; // foi um arrasto
+        if (click.Button == MouseButton.Right) _session?.RightClick(p);
+        else _session?.OpenPalette(p);
     }
 
     protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
@@ -151,7 +171,7 @@ public sealed class OverlayWindow : Window
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
-        if (!IsMouseCaptured || _panning) return;
+        if (!IsMouseCaptured || _click is not null) return;
         ReleaseMouseCapture();
         _session?.PointerUp(MessagePosition, Constrain);
     }
@@ -198,6 +218,7 @@ public sealed class OverlayWindow : Window
         ApplyZoom(view);
         _layer.Refresh();
         PlaceToolbar(_session, view);
+        PlaceColors(_session);
         _text.Sync(Monitor!, view);
         Cursor = _session.CursorShape switch
         {
@@ -223,6 +244,16 @@ public sealed class OverlayWindow : Window
         double width = Monitor.Bounds.Width / _scale, height = Monitor.Bounds.Height / _scale;
         _toolbar.Place(area, width, height, session.TextMode || session.ReviewMode || session.Annotations.StyleKind is not null);
         if (session.TranslationOpen) _translation.Place(area, _toolbar.Area, width, height);
+    }
+
+    private void PlaceColors(OverlaySession session)
+    {
+        bool visible = session.Palette is not null && MonitorLayout.At(session.Monitors, session.PaletteAt) == Monitor;
+        bool opened = visible && _colors.Visibility != Visibility.Visible;
+        _colors.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (!opened) return;
+        var bounds = Monitor!.Bounds;
+        _colors.Place((session.PaletteAt.X - bounds.X) / _scale, (session.PaletteAt.Y - bounds.Y) / _scale, bounds.Width / _scale, bounds.Height / _scale);
     }
 
     private void ApplyZoom(MonitorInfo view)
