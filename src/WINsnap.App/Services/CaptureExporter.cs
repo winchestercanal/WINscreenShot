@@ -12,6 +12,8 @@ public sealed class CaptureExporter(ClipboardService clipboard, Func<AppSettings
         await clipboard.SetImageAsync(dib, png);
     }
 
+    public Task CopyTextAsync(string text) => clipboard.SetTextAsync(text);
+
     public Task<string> SaveAsync(PixelBuffer image) => Task.Run(() =>
     {
         var s = settings();

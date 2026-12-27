@@ -35,7 +35,7 @@ public sealed class AppHost : IDisposable
         _tray = new TrayIcon(_messages);
         _hotkey = new GlobalHotkey(_messages, CaptureHotkeyId);
         var exporter = new CaptureExporter(new ClipboardService(_messages.Handle), () => _settings.Current);
-        _controller = new CaptureController(_capturer, new OverlayPresenter(), exporter);
+        _controller = new CaptureController(_capturer, new OverlayPresenter(), exporter, _settings);
         _controller.Saved += path => _tray.ShowMessage(string.Format(Texts.SavedTo, path), false, () => ShowInExplorer(path));
         _controller.Failed += message => _tray.ShowMessage(message, true);
         _hotkey.Pressed += () => _ = _controller.StartAsync();

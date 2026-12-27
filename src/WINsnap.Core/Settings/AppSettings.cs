@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using WINsnap.Core.Annotations;
 
 namespace WINsnap.Core.Settings;
 
@@ -12,6 +13,8 @@ public sealed record AppSettings
     public string? SaveFolder { get; init; }
     public string FileNamePattern { get; init; } = AppInfo.Name + "_{yyyy-MM-dd}_{HH-mm-ss}";
     public ImageFormat Format { get; init; } = ImageFormat.Png;
+    /// <summary>Últimas escolhas de cada ferramenta.</summary>
+    public Dictionary<ToolKind, ToolStyle> ToolStyles { get; init; } = [];
 
     [JsonIgnore]
     public string EffectiveSaveFolder => string.IsNullOrWhiteSpace(SaveFolder)

@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using WINsnap.App.Overlay.Toolbar;
 using WINsnap.Core;
 using WINsnap.Core.Geometry;
 using WINsnap.Core.Imaging;
@@ -16,7 +17,10 @@ namespace WINsnap.App.Overlay;
 public sealed class OverlayWindow : Window
 {
     private readonly Image _image = new() { Stretch = Stretch.Fill, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-    private readonly OverlayLayer _layer = new();
+    private readonly OverlayLayer _layer = new() { Focusable = true, FocusVisualStyle = null };
+    private readonly ToolbarView _toolbar = new() { Visibility = Visibility.Collapsed };
+    private readonly InlineTextEditor _text = new();
+    private double _scale = 1;
     private readonly nint _handle;
     private OverlaySession? _session;
 
@@ -32,7 +36,7 @@ public sealed class OverlayWindow : Window
         Background = Brushes.Black;
         UseLayoutRounding = true;
         RenderOptions.SetBitmapScalingMode(_image, BitmapScalingMode.NearestNeighbor);
-        Content = new Grid { Children = { _image, _layer } };
+        Content = new Grid { Children = { _image, _layer, new Canvas { Children = { _text, _toolbar } } } };
         _handle = new WindowInteropHelper(this).EnsureHandle();
         SetAttribute(DWMWA_TRANSITIONS_FORCEDISABLED, true);
     }
@@ -42,7 +46,7 @@ public sealed class OverlayWindow : Window
     public MonitorInfo? Monitor { get; private set; }
 
     /// <summary>Prepara e mostra a janela ainda invisível ao usuário (oculta pelo DWM).</summary>
-    public void Attach(OverlaySession session, MonitorFrame frame, BitmapSource image)
+    public void Attach(OverlaySession session, ToolbarViewModel toolbar, MonitorFrame frame, BitmapSource image)
     {
         Detach();
         Monitor = frame.Monitor;
@@ -55,6 +59,9 @@ public sealed class OverlayWindow : Window
         Place(); // a troca de DPI ao mudar de monitor pode ter alterado o tamanho
         ApplyDpi();
         _layer.Attach(session, frame.Monitor);
+        _text.Attach(session);
+        _toolbar.DataContext = toolbar;
+        _toolbar.ApplyTheme();
         OnSessionChanged();
     }
 
@@ -64,6 +71,9 @@ public sealed class OverlayWindow : Window
         _session = null;
         _image.Source = null;
         _layer.Detach();
+        _text.Attach(null);
+        _toolbar.DataContext = null;
+        _toolbar.Visibility = Visibility.Collapsed;
     }
 
     public void SetCloaked(bool cloaked) => SetAttribute(DWMWA_CLOAK, cloaked);
@@ -78,7 +88,7 @@ public sealed class OverlayWindow : Window
     {
         SetForegroundWindow(_handle);
         Activate();
-        Focus();
+        LeaveTextBox();
     }
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
@@ -90,23 +100,39 @@ public sealed class OverlayWindow : Window
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         if (_session is null) return;
+        LeaveTextBox();
         CaptureMouse();
-        _session.PointerDown(MessagePosition);
+        _session.PointerDown(MessagePosition, e.ClickCount == 2, Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
     }
 
-    protected override void OnMouseMove(MouseEventArgs e) => _session?.PointerMove(MessagePosition);
+    protected override void OnMouseMove(MouseEventArgs e) => _session?.PointerMove(MessagePosition, Constrain);
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         if (!IsMouseCaptured) return;
         ReleaseMouseCapture();
-        _session?.PointerUp(MessagePosition);
+        _session?.PointerUp(MessagePosition, Constrain);
     }
+
+    /// <summary>Focar a própria janela devolveria o foco ao campo (ela é um escopo de foco); a camada de desenho não.</summary>
+    private void LeaveTextBox() => _layer.Focus();
+
+    private static bool Constrain => Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (Keyboard.FocusedElement is TextBox box)
+        {
+            bool done = key == Key.Escape || key == Key.Enter && (!box.AcceptsReturn || Keyboard.Modifiers == ModifierKeys.Control);
+            if (!done) return; // o campo trata a digitação, inclusive Ctrl+C e Ctrl+Z
+            e.Handled = true;
+            LeaveTextBox();
+            if (box == _text) _session?.Edit(a => a.FinishText());
+            return;
+        }
         e.Handled = true;
-        KeyPressed?.Invoke(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers);
+        KeyPressed?.Invoke(key, Keyboard.Modifiers);
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
@@ -120,15 +146,29 @@ public sealed class OverlayWindow : Window
     {
         if (_session is null) return;
         _layer.Refresh();
-        Cursor = _session.HandleAtCursor switch
+        PlaceToolbar(_session);
+        _text.Sync(Monitor!, _scale);
+        Cursor = _session.CursorShape switch
         {
-            SelectionHandle.Move => Cursors.SizeAll,
-            SelectionHandle.Left or SelectionHandle.Right => Cursors.SizeWE,
-            SelectionHandle.Top or SelectionHandle.Bottom => Cursors.SizeNS,
-            SelectionHandle.Left | SelectionHandle.Top or SelectionHandle.Right | SelectionHandle.Bottom => Cursors.SizeNWSE,
-            SelectionHandle.Right | SelectionHandle.Top or SelectionHandle.Left | SelectionHandle.Bottom => Cursors.SizeNESW,
+            CursorShape.Text => Cursors.IBeam,
+            CursorShape.Move => Cursors.SizeAll,
+            CursorShape.Horizontal => Cursors.SizeWE,
+            CursorShape.Vertical => Cursors.SizeNS,
+            CursorShape.DiagonalDown => Cursors.SizeNWSE,
+            CursorShape.DiagonalUp => Cursors.SizeNESW,
             _ => Cursors.Cross,
         };
+    }
+
+    private void PlaceToolbar(OverlaySession session)
+    {
+        bool visible = session.ShowToolbar && session.ToolbarMonitor == Monitor;
+        _toolbar.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (!visible) return;
+        var selection = session.Selection!.Value.Intersect(Monitor!.Bounds);
+        var view = Monitor with { Scale = _scale };
+        _toolbar.Place(view.ToDip(selection.IsEmpty ? session.Selection.Value : selection),
+            Monitor.Bounds.Width / _scale, Monitor.Bounds.Height / _scale, session.Annotations.StyleKind is not null);
     }
 
     private void Place()
@@ -145,6 +185,7 @@ public sealed class OverlayWindow : Window
         _image.Width = Monitor.Bounds.Width / scale;
         _image.Height = Monitor.Bounds.Height / scale;
         _layer.Scale = scale;
+        _scale = scale;
     }
 
     private void SetAttribute(int attribute, bool value) => DwmSetWindowAttribute(_handle, attribute, value ? 1 : 0, 4);

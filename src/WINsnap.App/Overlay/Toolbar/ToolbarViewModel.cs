@@ -1,0 +1,124 @@
+using System.Globalization;
+using System.Windows.Input;
+using System.Windows.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using WINsnap.App.Resources;
+using WINsnap.Core.Annotations;
+using WINsnap.Core.Overlay;
+using WINsnap.Imaging;
+
+namespace WINsnap.App.Overlay.Toolbar;
+
+public sealed record Swatch(int Color, Brush Brush, bool IsActive);
+
+/// <summary>Reflete a sessão na barra e traduz os cliques em ações.</summary>
+public sealed partial class ToolbarViewModel : ObservableObject
+{
+    private readonly OverlaySession _session;
+    private readonly Action<OverlayAction> _run;
+    private ToolStyle? _style;
+
+    public ToolbarViewModel(OverlaySession session, Action<OverlayAction> run)
+    {
+        _session = session;
+        _run = run;
+        Refresh();
+    }
+
+    public IReadOnlyList<ToolItem> Tools { get; } = ToolItem.CreateAll();
+
+    [ObservableProperty] private bool _hasOptions;
+    [ObservableProperty] private bool _supportsFill;
+    [ObservableProperty] private double _minSize = 1;
+    [ObservableProperty] private double _maxSize = 200;
+    [ObservableProperty] private string _sizeTip = "";
+    [ObservableProperty] private string _fillTip = "";
+    [ObservableProperty] private IReadOnlyList<Swatch> _swatches = [];
+
+    public double Size
+    {
+        get => _style?.Size ?? MinSize;
+        set => Restyle(s => s with { Size = Math.Round(value) });
+    }
+
+    public bool Fill
+    {
+        get => _style?.Fill ?? false;
+        set => Restyle(s => s with { Fill = value });
+    }
+
+    /// <summary>Cor em hexadecimal; valores inválidos são ignorados.</summary>
+    public string Hex
+    {
+        get => $"#{_style?.Color ?? 0:X6}";
+        set
+        {
+            var text = value.Trim().TrimStart('#');
+            if (text.Length == 6 && int.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int rgb))
+                Restyle(s => s with { Color = rgb });
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Atualiza a barra a partir da sessão. Barato quando nada mudou.</summary>
+    public void Refresh()
+    {
+        var a = _session.Annotations;
+        foreach (var t in Tools) t.IsActive = t.Kind == a.Tool;
+        DeleteCommand.NotifyCanExecuteChanged();
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
+
+        var kind = a.StyleKind;
+        HasOptions = kind is not null;
+        if (a.CurrentStyle == _style || kind is not { } k) return;
+        _style = null; // o Slider ajusta o valor ao trocar os limites; isso não é uma escolha do usuário
+        (MinSize, MaxSize) = ToolStyle.SizeRange(k);
+        SupportsFill = ToolStyle.SupportsFill(k);
+        SizeTip = k is ToolKind.Text or ToolKind.Step ? Texts.OptionSize : Texts.OptionThickness;
+        FillTip = k == ToolKind.Text ? Texts.OptionBackground : Texts.OptionFill;
+        _style = a.CurrentStyle!;
+        Swatches = [.. ToolStyle.Palette.Select(c => new Swatch(c, AnnotationRenderer.BrushFor(c), c == _style.Color))];
+        OnPropertyChanged(nameof(Size));
+        OnPropertyChanged(nameof(Fill));
+        OnPropertyChanged(nameof(Hex));
+    }
+
+    /// <returns>false se a tecla não pertence a nenhuma ferramenta.</returns>
+    public bool SelectByKey(Key key)
+    {
+        if (Tools.FirstOrDefault(t => t.Key == key) is not { } tool) return false;
+        SelectTool(tool);
+        return true;
+    }
+
+    /// <summary>Acionar a ferramenta ativa de novo volta ao modo de seleção.</summary>
+    [RelayCommand]
+    private void SelectTool(ToolItem tool) => _session.Edit(a => a.SelectTool(tool.IsActive ? null : tool.Kind));
+
+    [RelayCommand]
+    private void PickColor(Swatch swatch) => Restyle(s => s with { Color = swatch.Color });
+
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private void Undo() => _session.Edit(a => a.Undo());
+    private bool CanUndo() => _session.Annotations.CanUndo;
+
+    [RelayCommand(CanExecute = nameof(CanRedo))]
+    private void Redo() => _session.Edit(a => a.Redo());
+    private bool CanRedo() => _session.Annotations.CanRedo;
+
+    [RelayCommand(CanExecute = nameof(CanDelete))]
+    private void Delete() => _session.Edit(a => a.DeleteSelected());
+    private bool CanDelete() => _session.Annotations.SelectedId is not null;
+
+    [RelayCommand]
+    private void Run(OverlayAction action) => _run(action);
+
+    private void Restyle(Func<ToolStyle, ToolStyle> change)
+    {
+        if (_style is not { } s) return;
+        var next = change(s);
+        if (next != s) _session.Edit(a => a.SetStyle(next));
+    }
+}

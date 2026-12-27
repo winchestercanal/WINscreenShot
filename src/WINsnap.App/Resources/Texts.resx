@@ -27,7 +27,35 @@
   <data name="CopyFailed" xml:space="preserve"><value>Não foi possível copiar. Outro programa pode estar usando a área de transferência. Tente de novo.</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>Não foi possível salvar nessa pasta. Use F12 para escolher outro local.</value></data>
   <data name="UnexpectedError" xml:space="preserve"><value>Ocorreu um erro inesperado e a captura foi cancelada.</value></data>
-  <data name="OverlayHint" xml:space="preserve"><value>Ctrl+C copiar   ·   Ctrl+S salvar   ·   F12 salvar como   ·   Esc cancelar</value></data>
   <data name="PngFiles" xml:space="preserve"><value>Imagem PNG</value></data>
   <data name="JpegFiles" xml:space="preserve"><value>Imagem JPEG</value></data>
+  <data name="ToolSelect" xml:space="preserve"><value>Selecionar e mover</value></data>
+  <data name="ToolArrow" xml:space="preserve"><value>Seta</value></data>
+  <data name="ToolLine" xml:space="preserve"><value>Linha</value></data>
+  <data name="ToolRectangle" xml:space="preserve"><value>Retângulo</value></data>
+  <data name="ToolEllipse" xml:space="preserve"><value>Elipse</value></data>
+  <data name="ToolPen" xml:space="preserve"><value>Caneta</value></data>
+  <data name="ToolHighlighter" xml:space="preserve"><value>Marca-texto</value></data>
+  <data name="ToolText" xml:space="preserve"><value>Texto</value></data>
+  <data name="ToolStep" xml:space="preserve"><value>Numeração de passos</value></data>
+  <data name="OptionThickness" xml:space="preserve"><value>Espessura</value></data>
+  <data name="OptionSize" xml:space="preserve"><value>Tamanho</value></data>
+  <data name="OptionFill" xml:space="preserve"><value>Preencher</value></data>
+  <data name="OptionBackground" xml:space="preserve"><value>Fundo atrás do texto</value></data>
+  <data name="OptionHex" xml:space="preserve"><value>Cor em hexadecimal</value></data>
+  <data name="TipUndo" xml:space="preserve"><value>Desfazer (Ctrl+Z)</value></data>
+  <data name="TipRedo" xml:space="preserve"><value>Refazer (Ctrl+Y)</value></data>
+  <data name="TipDelete" xml:space="preserve"><value>Excluir (Delete)</value></data>
+  <data name="TipCopy" xml:space="preserve"><value>Copiar (Ctrl+C)</value></data>
+  <data name="TipSave" xml:space="preserve"><value>Salvar (Ctrl+S)</value></data>
+  <data name="TipSaveAs" xml:space="preserve"><value>Salvar como (F12)</value></data>
+  <data name="TipPin" xml:space="preserve"><value>Fixar na tela (Ctrl+P)</value></data>
+  <data name="TipCancel" xml:space="preserve"><value>Cancelar (Esc)</value></data>
+  <data name="PinTip" xml:space="preserve"><value>Arraste para mover. Duplo clique ou Esc fecha.</value></data>
+  <data name="PinCopy" xml:space="preserve"><value>Copiar</value></data>
+  <data name="PinSave" xml:space="preserve"><value>Salvar</value></data>
+  <data name="PinClose" xml:space="preserve"><value>Fechar</value></data>
+  <data name="PinFailed" xml:space="preserve"><value>Não foi possível fixar a captura.</value></data>
+  <data name="ColorCopied" xml:space="preserve"><value>{0} copiado</value></data>
+  <data name="LensTips" xml:space="preserve"><value>Clique: copiar cor&#10;Ctrl+clique: janela</value></data>
 </root>

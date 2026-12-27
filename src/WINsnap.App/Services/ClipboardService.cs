@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Text;
 using static WINsnap.App.NativeMethods;
 
 namespace WINsnap.App.Services;
@@ -9,14 +10,17 @@ public sealed class ClipboardService(nint owner)
     private static readonly uint PngFormat = RegisterClipboardFormat("PNG");
 
     /// <summary>Publica a imagem como DIB, aceito por todos os apps, e como PNG.</summary>
-    public async Task SetImageAsync(byte[] dib, byte[] png)
+    public Task SetImageAsync(byte[] dib, byte[] png) => PublishAsync((CF_DIB, dib), (PngFormat, png));
+
+    public Task SetTextAsync(string text) => PublishAsync((CF_UNICODETEXT, Encoding.Unicode.GetBytes(text + '\0')));
+
+    private async Task PublishAsync(params (uint Format, byte[] Data)[] items)
     {
         await OpenAsync();
         try
         {
             if (!EmptyClipboard()) throw new Win32Exception();
-            Put(CF_DIB, dib);
-            Put(PngFormat, png);
+            foreach (var (format, data) in items) Put(format, data);
         }
         finally { CloseClipboard(); }
     }

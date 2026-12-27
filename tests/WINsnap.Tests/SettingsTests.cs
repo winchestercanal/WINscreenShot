@@ -1,6 +1,7 @@
 using System.Reflection;
 using WINsnap.App.Hotkey;
 using WINsnap.App.Resources;
+using WINsnap.Core.Annotations;
 using WINsnap.Core.Settings;
 
 namespace WINsnap.Tests;
@@ -56,12 +57,14 @@ public class SettingsTests
         var folder = Directory.CreateTempSubdirectory("winsnap-test").FullName;
         try
         {
-            new SettingsStore(folder).Save(new AppSettings { CaptureHotkey = "PrintScreen", Format = ImageFormat.Jpeg });
+            new SettingsStore(folder).Save(new AppSettings { CaptureHotkey = "PrintScreen", Format = ImageFormat.Jpeg, ToolStyles = new() { [ToolKind.Pen] = new(0x123456, 9) } });
             var loaded = new SettingsStore(folder).Load();
             Assert.Equal(("PrintScreen", ImageFormat.Jpeg), (loaded.CaptureHotkey, loaded.Format));
 
+            Assert.Equal(new ToolStyle(0x123456, 9), loaded.ToolStyles[ToolKind.Pen]);
+
             File.WriteAllText(Path.Combine(folder, "settings.json"), "{ quebrado");
-            Assert.Equal(new AppSettings(), new SettingsStore(folder).Load());
+            Assert.Equal("Ctrl+Shift+S", new SettingsStore(folder).Load().CaptureHotkey);
             Assert.True(File.Exists(Path.Combine(folder, "settings.json.bak")));
         }
         finally { Directory.Delete(folder, true); }

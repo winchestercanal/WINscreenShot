@@ -9,7 +9,7 @@ public static class WindowFinder
     private const int ExtendedStyle = -20, ExtendedFrameBounds = 9, Cloaked = 14;
     private const long ExTransparent = 0x20;
 
-    /// <summary>Retângulos das janelas visíveis de outros apps, da frente para trás.</summary>
+    /// <summary>Retângulos das janelas visíveis, da frente para trás.</summary>
     public static unsafe IReadOnlyList<PixelRect> GetWindows()
     {
         var list = new List<PixelRect>();
@@ -25,8 +25,6 @@ public static class WindowFinder
         if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return 1;
         if ((GetWindowLongPtr(hwnd, ExtendedStyle) & ExTransparent) != 0) return 1; // deixa cliques passarem
         if (DwmGetWindowAttributeInt(hwnd, Cloaked, out int cloaked, 4) == 0 && cloaked != 0) return 1;
-        GetWindowThreadProcessId(hwnd, out uint pid);
-        if (pid == Environment.ProcessId) return 1;
 
         char* buffer = stackalloc char[64];
         var name = new ReadOnlySpan<char>(buffer, GetClassName(hwnd, buffer, 64));

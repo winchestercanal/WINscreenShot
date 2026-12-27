@@ -1,3 +1,4 @@
+using WINsnap.Core.Annotations;
 using WINsnap.Core.Geometry;
 using WINsnap.Core.Imaging;
 using WINsnap.Core.Overlay;
@@ -98,26 +99,83 @@ public class SelectionTests
     private static OverlaySession Session(params PixelRect[] windows)
     {
         MonitorFrame Frame(PixelRect r, double scale) => new(new(1, "m", r, scale, false), new PixelBuffer(r.Width, r.Height));
-        return new(new FrozenScreen([Frame(new(0, 0, 400, 300), 1), Frame(new(-300, 0, 300, 300), 1.5)]), windows, new(5, 5));
+        return new(new FrozenScreen([Frame(new(0, 0, 400, 300), 1), Frame(new(-300, 0, 300, 300), 1.5)]), windows, new(5, 5), AnnotationTests.Editor());
     }
 
     [Fact]
-    public void Clique_captura_a_janela_da_frente_recortada_na_tela()
+    public void Ctrl_clique_captura_a_janela_da_frente_recortada_na_tela()
     {
         var s = Session(new PixelRect(350, 50, 200, 100), new PixelRect(300, 0, 100, 300));
         s.PointerMove(new(360, 60));
-        s.PointerDown(new(360, 60));
+        s.PointerDown(new(360, 60), pickWindow: true);
         s.PointerUp(new(361, 61));
         Assert.Equal(new PixelRect(350, 50, 50, 100), s.Selection);
     }
 
     [Fact]
-    public void Clique_sem_janela_captura_o_monitor()
+    public void Ctrl_clique_sem_janela_captura_o_monitor()
     {
         var s = Session();
-        s.PointerDown(new(-10, 10));
+        s.PointerDown(new(-10, 10), pickWindow: true);
         s.PointerUp(new(-10, 10));
         Assert.Equal(new PixelRect(-300, 0, 300, 300), s.Selection);
+    }
+
+    [Fact]
+    public void Clique_simples_copia_a_cor_e_nao_cria_selecao()
+    {
+        var s = Session(new PixelRect(0, 0, 100, 100));
+        (s.Screen.Frames[0].Pixels.Data[(20 * 400 + 30) * 4 + 2], s.Screen.Frames[0].Pixels.Data[(20 * 400 + 30) * 4 + 1], s.Screen.Frames[0].Pixels.Data[(20 * 400 + 30) * 4]) = (0x12, 0xAB, 0xEF);
+        PixelColor? picked = null;
+        s.ColorPicked += c => picked = c;
+        s.PointerDown(new(30, 20));
+        s.PointerUp(new(30, 20));
+        Assert.Equal("#12ABEF", picked.ToString());
+        Assert.Null(s.Selection);
+    }
+
+    [Fact]
+    public void Arrasto_e_clique_fora_da_selecao_nao_copiam_cor()
+    {
+        var s = Session();
+        s.ColorPicked += _ => Assert.Fail("não deveria copiar");
+        s.PointerDown(new(50, 50));
+        s.PointerUp(new(150, 150));
+        s.PointerDown(new(300, 250));
+        s.PointerUp(new(300, 250));
+        Assert.Equal(new PixelRect(50, 50, 101, 101), s.Selection);
+    }
+
+    [Fact]
+    public void Desenha_dentro_da_selecao_e_esc_sai_em_etapas()
+    {
+        var s = Session();
+        s.PointerDown(new(50, 50));
+        s.PointerUp(new(250, 250));
+        s.Edit(a => a.SelectTool(ToolKind.Rectangle));
+        s.PointerDown(new(100, 100));
+        s.PointerUp(new(160, 150));
+        Assert.Single(s.Annotations.Visible);
+        Assert.Equal(new PixelRect(50, 50, 201, 201), s.Selection);
+        Assert.True(s.Escape()); // ferramenta
+        Assert.Null(s.Annotations.Tool);
+        Assert.False(s.Escape()); // agora fecha
+    }
+
+    [Fact]
+    public void Com_ferramenta_ativa_as_alcas_da_selecao_ainda_funcionam()
+    {
+        var s = Session();
+        s.PointerDown(new(50, 50));
+        s.PointerUp(new(250, 250));
+        s.Edit(a => a.SelectTool(ToolKind.Pen));
+        s.PointerDown(new(250, 250));
+        s.PointerUp(new(280, 270));
+        Assert.Equal(PixelRect.FromEdges(50, 50, 281, 271), s.Selection);
+        Assert.Empty(s.Annotations.Visible);
+        s.PointerDown(new(51, 120)); // junto à borda, longe das alças: desenha
+        s.PointerUp(new(90, 120));
+        Assert.Single(s.Annotations.Visible);
     }
 
     [Fact]

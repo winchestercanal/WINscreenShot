@@ -53,9 +53,6 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
     public static partial nint GetWindowLongPtr(nint hwnd, int index);
 
-    [LibraryImport("user32.dll")]
-    public static partial uint GetWindowThreadProcessId(nint hwnd, out uint processId);
-
     [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
     public static unsafe partial int GetClassName(nint hwnd, char* buffer, int max);
 

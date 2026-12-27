@@ -1,0 +1,199 @@
+<UserControl x:Class="WINsnap.App.Overlay.Toolbar.ToolbarView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:o="clr-namespace:WINsnap.App.Overlay"
+             xmlns:t="clr-namespace:WINsnap.App.Overlay.Toolbar"
+             xmlns:r="clr-namespace:WINsnap.App.Resources"
+             Focusable="False" Cursor="Arrow" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12"
+             Foreground="{DynamicResource BarText}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible" />
+        <Style TargetType="ToolTip">
+            <Setter Property="Background" Value="{DynamicResource BarBackground}" />
+            <Setter Property="Foreground" Value="{DynamicResource BarText}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BarBorder}" />
+            <Setter Property="Padding" Value="8,5" />
+        </Style>
+        <Style x:Key="Panel" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource BarBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BarBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+        </Style>
+        <Style x:Key="BarButton" TargetType="ButtonBase">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Foreground" Value="{DynamicResource BarText}" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="350" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ButtonBase">
+                        <Border x:Name="Back" CornerRadius="5" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource BarHover}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Back" Property="Opacity" Value="0.7" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Back" Property="Opacity" Value="0.35" />
+                            </Trigger>
+                            <Trigger Property="ToggleButton.IsChecked" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource BarAccent}" />
+                                <Setter Property="Foreground" Value="{DynamicResource BarAccentText}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource BarButton}">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate><TextBlock Text="{Binding}" /></DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Separator" TargetType="Rectangle">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Margin" Value="4,6" />
+            <Setter Property="Fill" Value="{DynamicResource BarBorder}" />
+        </Style>
+        <Style x:Key="SizeSlider" TargetType="Slider">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="IsMoveToPointEnabled" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Background="Transparent" Height="24">
+                            <Border Height="4" CornerRadius="2" Background="{DynamicResource BarBorder}" VerticalAlignment="Center" />
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Focusable="False" Command="Slider.DecreaseLarge">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Grid Background="Transparent">
+                                                    <Border Height="4" CornerRadius="2" Background="{DynamicResource BarAccent}" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Focusable="False">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Ellipse Width="16" Height="16" Fill="{DynamicResource BarAccent}" Stroke="{DynamicResource BarBackground}" StrokeThickness="3" />
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="6" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Border x:Name="Bar" Style="{StaticResource Panel}">
+            <StackPanel Orientation="Horizontal">
+                <ItemsControl ItemsSource="{Binding Tools}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type t:ToolItem}">
+                            <ToggleButton x:Name="Tool" Style="{StaticResource BarButton}" ToolTip="{Binding Tip}"
+                                          IsChecked="{Binding IsActive, Mode=OneWay}"
+                                          Command="{Binding DataContext.SelectToolCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                          CommandParameter="{Binding}">
+                                <Path Data="{Binding Icon}" Width="16" Height="16" StrokeThickness="1.4" StrokeLineJoin="Round"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Stroke="{Binding Foreground, ElementName=Tool}" />
+                            </ToggleButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Rectangle Style="{StaticResource Separator}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE7A7;" ToolTip="{x:Static r:Texts.TipUndo}" Command="{Binding UndoCommand}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE7A6;" ToolTip="{x:Static r:Texts.TipRedo}" Command="{Binding RedoCommand}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="{x:Static r:Texts.TipDelete}" Command="{Binding DeleteCommand}" />
+                <Rectangle Style="{StaticResource Separator}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE718;" ToolTip="{x:Static r:Texts.TipPin}" Command="{Binding RunCommand}" CommandParameter="{x:Static o:OverlayAction.Pin}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE792;" ToolTip="{x:Static r:Texts.TipSaveAs}" Command="{Binding RunCommand}" CommandParameter="{x:Static o:OverlayAction.SaveAs}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE74E;" ToolTip="{x:Static r:Texts.TipSave}" Command="{Binding RunCommand}" CommandParameter="{x:Static o:OverlayAction.Save}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE8C8;" ToolTip="{x:Static r:Texts.TipCopy}" Command="{Binding RunCommand}" CommandParameter="{x:Static o:OverlayAction.Copy}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="{x:Static r:Texts.TipCancel}" Command="{Binding RunCommand}" CommandParameter="{x:Static o:OverlayAction.Cancel}" />
+            </StackPanel>
+        </Border>
+        <Border x:Name="Options" Grid.Row="2" Style="{StaticResource Panel}">
+            <StackPanel Orientation="Horizontal" Height="32">
+                <ItemsControl ItemsSource="{Binding Swatches}" Focusable="False" Margin="4,0,0,0" VerticalAlignment="Center">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type t:Swatch}">
+                            <Button Width="24" Height="24" Focusable="False"
+                                    Command="{Binding DataContext.PickColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                    CommandParameter="{Binding}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Grid Background="Transparent">
+                                            <Ellipse x:Name="Ring" Stroke="{DynamicResource BarAccent}" StrokeThickness="2" Visibility="Hidden" />
+                                            <Ellipse Margin="4" Fill="{Binding Brush}" Stroke="{DynamicResource BarBorder}" />
+                                        </Grid>
+                                        <ControlTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBox Width="72" Margin="6,0,0,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="24" MaxLength="7"
+                         Text="{Binding Hex, UpdateSourceTrigger=LostFocus}" ToolTip="{x:Static r:Texts.OptionHex}"
+                         Background="{DynamicResource BarHover}" Foreground="{DynamicResource BarText}" CaretBrush="{DynamicResource BarText}" BorderThickness="0" Padding="4,0">
+                    <TextBox.Template>
+                        <ControlTemplate TargetType="TextBox">
+                            <Border Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" />
+                            </Border>
+                        </ControlTemplate>
+                    </TextBox.Template>
+                </TextBox>
+                <Rectangle Style="{StaticResource Separator}" />
+                <Slider Width="110" Style="{StaticResource SizeSlider}" VerticalAlignment="Center" ToolTip="{Binding SizeTip}"
+                        Minimum="{Binding MinSize}" Maximum="{Binding MaxSize}" Value="{Binding Size}" />
+                <TextBlock Width="26" Text="{Binding Size}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <ToggleButton Style="{StaticResource BarButton}" IsChecked="{Binding Fill}" ToolTip="{Binding FillTip}"
+                              Visibility="{Binding SupportsFill, Converter={StaticResource Visible}}">
+                    <Border Width="14" Height="14" CornerRadius="2" BorderThickness="1.4" x:Name="FillIcon"
+                            BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
+                            Padding="2">
+                        <Rectangle Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                    </Border>
+                </ToggleButton>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

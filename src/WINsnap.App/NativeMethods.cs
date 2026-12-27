@@ -6,9 +6,10 @@ namespace WINsnap.App;
 internal static partial class NativeMethods
 {
     public const int WM_HOTKEY = 0x0312, WM_CONTEXTMENU = 0x007B, WM_DISPLAYCHANGE = 0x007E;
-    public const uint SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
-    public const int DWMWA_TRANSITIONS_FORCEDISABLED = 3, DWMWA_CLOAK = 13;
-    public const uint CF_DIB = 8, GMEM_MOVEABLE = 2;
+    public const nint HWND_TOPMOST = -1;
+    public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
+    public const int DWMWA_TRANSITIONS_FORCEDISABLED = 3, DWMWA_CLOAK = 13, DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+    public const uint CF_DIB = 8, CF_UNICODETEXT = 13, GMEM_MOVEABLE = 2;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT { public int X, Y; }

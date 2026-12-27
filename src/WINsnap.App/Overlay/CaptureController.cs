@@ -4,11 +4,15 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using WINsnap.App.Resources;
 using WINsnap.App.Services;
+using WINsnap.App.Shell;
 using WINsnap.Capture;
+using WINsnap.Core.Annotations;
 using WINsnap.Core.Diagnostics;
+using WINsnap.Core.Geometry;
 using WINsnap.Core.Imaging;
 using WINsnap.Core.Overlay;
 using WINsnap.Core.Settings;
+using WINsnap.Imaging;
 
 namespace WINsnap.App.Overlay;
 
@@ -18,15 +22,18 @@ public sealed class CaptureController
     private readonly IScreenCapturer _capturer;
     private readonly OverlayPresenter _overlay;
     private readonly CaptureExporter _exporter;
+    private readonly SettingsStore _settings;
     private OverlaySession? _session;
     private bool _busy;
 
-    public CaptureController(IScreenCapturer capturer, OverlayPresenter overlay, CaptureExporter exporter)
+    public CaptureController(IScreenCapturer capturer, OverlayPresenter overlay, CaptureExporter exporter, SettingsStore settings)
     {
         _capturer = capturer;
         _overlay = overlay;
         _exporter = exporter;
+        _settings = settings;
         overlay.KeyPressed += OnKey;
+        overlay.ActionRequested += Run;
     }
 
     public event Action<string>? Saved;
@@ -40,7 +47,7 @@ public sealed class CaptureController
         try
         {
             var screen = await _capturer.CaptureAsync(MonitorEnumerator.GetMonitors());
-            await _overlay.WarmUpAsync(new OverlaySession(screen, [], NativeMethods.CursorPosition));
+            await _overlay.WarmUpAsync(NewSession(screen, []));
         }
         catch (Exception e) { Log.Error("Aquecimento", e); }
         finally
@@ -61,7 +68,8 @@ public sealed class CaptureController
             var windows = WindowFinder.GetWindows();
             var screen = await _capturer.CaptureAsync(MonitorEnumerator.GetMonitors());
             double captured = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            _session = new OverlaySession(screen, windows, NativeMethods.CursorPosition);
+            _session = NewSession(screen, windows);
+            _session.ColorPicked += color => _ = CopyColorAsync(color);
             double visible = 0;
             await _overlay.ShowAsync(_session, () => visible = Stopwatch.GetElapsedTime(start).TotalMilliseconds);
             Log.Info($"Overlay visível em {visible:0} ms (captura {captured:0} ms, teclado pronto em {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms)");
@@ -87,11 +95,71 @@ public sealed class CaptureController
         if (_session is not { } session || _busy) return;
         switch (key, modifiers)
         {
-            case (Key.Escape, _): if (!session.CancelPointer()) Finish(); break;
-            case (Key.C, ModifierKeys.Control): _ = ExportAsync(_exporter.CopyAsync, Texts.CopyFailed); break;
-            case (Key.S, ModifierKeys.Control): _ = ExportAsync(SaveAsync, Texts.SaveFailed); break;
-            case (Key.F12, ModifierKeys.None): SaveAs(); break;
+            case (Key.Escape, _): if (!session.Escape()) Finish(); break;
+            case (Key.C, ModifierKeys.Control): Run(OverlayAction.Copy); break;
+            case (Key.S, ModifierKeys.Control): Run(OverlayAction.Save); break;
+            case (Key.P, ModifierKeys.Control): Run(OverlayAction.Pin); break;
+            case (Key.F12, ModifierKeys.None): Run(OverlayAction.SaveAs); break;
+            case (Key.Z, ModifierKeys.Control): session.Edit(a => a.Undo()); break;
+            case (Key.Y, ModifierKeys.Control) or (Key.Z, ModifierKeys.Control | ModifierKeys.Shift): session.Edit(a => a.Redo()); break;
+            case (Key.Delete or Key.Back, _): session.Edit(a => a.DeleteSelected()); break;
+            case (_, ModifierKeys.None) when session.ShowToolbar && _overlay.SelectToolByKey(key): break;
             default: Nudge(session, key, modifiers); break;
+        }
+    }
+
+    private void Run(OverlayAction action)
+    {
+        if (_session is not { } session || _busy) return;
+        session.Edit(a => a.FinishText());
+        switch (action)
+        {
+            case OverlayAction.Copy: _ = ExportAsync(_exporter.CopyAsync, Texts.CopyFailed); break;
+            case OverlayAction.Save: _ = ExportAsync(SaveAsync, Texts.SaveFailed); break;
+            case OverlayAction.SaveAs: SaveAs(); break;
+            case OverlayAction.Pin: Pin(session); break;
+            case OverlayAction.Cancel: Finish(); break;
+        }
+    }
+
+    private OverlaySession NewSession(FrozenScreen screen, IReadOnlyList<PixelRect> windows) =>
+        new(screen, windows, NativeMethods.CursorPosition, new AnnotationEditor(_settings.Current.ToolStyles, AnnotationRenderer.MeasureText));
+
+    private async Task CopyColorAsync(PixelColor color)
+    {
+        if (_session is not { } session) return;
+        var monitor = MonitorLayout.At(session.Monitors, session.Cursor);
+        Finish();
+        try
+        {
+            await _exporter.CopyTextAsync(color.ToString());
+            ColorToast.Show(color, session.Cursor, monitor);
+        }
+        catch (Exception e)
+        {
+            Log.Error("Cópia da cor", e);
+            Failed?.Invoke(Texts.CopyFailed);
+        }
+    }
+
+    private void Pin(OverlaySession session)
+    {
+        if (session.Target is not { } area) return;
+        _ = ExportAsync(image =>
+        {
+            new PinWindow(image, i => _ = RunOnPinAsync(() => _exporter.CopyAsync(i), Texts.CopyFailed), i => _ = RunOnPinAsync(() => SaveAsync(i), Texts.SaveFailed))
+                .ShowAt(new(area.X, area.Y));
+            return Task.CompletedTask;
+        }, Texts.PinFailed);
+    }
+
+    private async Task RunOnPinAsync(Func<Task> action, string failure)
+    {
+        try { await action(); }
+        catch (Exception e)
+        {
+            Log.Error("Janela fixada", e);
+            Failed?.Invoke(failure);
         }
     }
 
@@ -152,7 +220,8 @@ public sealed class CaptureController
         try
         {
             long start = Stopwatch.GetTimestamp();
-            await export(await Task.Run(() => session.Screen.Crop(area)));
+            var crop = await Task.Run(() => session.Screen.Crop(area));
+            await export(AnnotationRenderer.Compose(crop, area, session.Annotations.Visible));
             Log.Info($"Exportação de {area.Width}x{area.Height} em {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
             Finish();
         }
@@ -168,8 +237,17 @@ public sealed class CaptureController
     private void Finish()
     {
         _overlay.Close();
+        if (_session is { } session) RememberStyles(session.Annotations.Styles);
         _session = null;
         ReleaseMemory();
+    }
+
+    private void RememberStyles(IReadOnlyDictionary<ToolKind, ToolStyle> styles)
+    {
+        var changed = styles.Where(s => s.Value != (_settings.Current.ToolStyles.GetValueOrDefault(s.Key) ?? ToolStyle.DefaultFor(s.Key))).ToList();
+        if (changed.Count == 0) return;
+        try { _settings.Save(_settings.Current with { ToolStyles = new(styles) }); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Estilos das ferramentas", e); }
     }
 
     /// <summary>As imagens somam dezenas de MB; sem isto o coletor poderia demorar a devolvê-las com o app ocioso.</summary>
