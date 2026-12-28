@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
+using WINscreenShot.Core.Annotations;
 using WINscreenShot.Core.Ocr;
 
 namespace WINscreenShot.Core.Detection;
@@ -54,8 +55,42 @@ public sealed class SensitiveDetector(IEnumerable<string>? terms = null, IEnumer
                     found.Add(new(kind, line.BoundsOf(s.Start, s.Length), i, s.Start, s.Length));
                 }
         }
+        AddSeparatedSecrets(result, found);
         AddAddresses(result, found);
         return found;
+    }
+
+    /// <summary>Em formulários e tabelas o OCR entrega o rótulo e a senha como linhas separadas: ela está à direita ou logo abaixo.</summary>
+    private static void AddSeparatedSecrets(OcrResult result, List<Detection> found)
+    {
+        var lines = result.Lines.Select((l, i) => (Text: new LineText(l), l.Bounds, Index: i)).Where(l => l.Text.Text.Length > 0).ToList();
+        foreach (var label in lines)
+        {
+            if (SecretLabel.Match(label.Text.Text) is not { Success: true } m) continue;
+            var right = lines.Where(l => IsRightOf(label.Bounds, l.Bounds)).OrderBy(l => l.Bounds.Left).Take(1);
+            var below = lines.Where(l => AddressRules.IsBelow(label.Bounds, l.Bounds)).OrderBy(l => l.Bounds.Top).Take(1);
+            // Só dois-pontos com o valor ao lado dispensam a mistura de letras e números: "Senha" sozinho costuma vir antes de um botão.
+            _ = right.Any(l => Add(l, m.Groups["sep"].Success && m.Groups["w"].Success)) || below.Any(l => Add(l, false));
+        }
+
+        bool Add((LineText Text, RectD Bounds, int Index) line, bool anyWord)
+        {
+            if (FirstWord.Match(line.Text.Text) is not { Success: true } m) return false;
+            var v = m.Groups["v"];
+            bool mixed = v.Length >= 6 && v.Value.Any(char.IsDigit) && v.Value.Any(char.IsLetter);
+            if (NotSecrets.Contains(v.Value.TrimEnd('.', '!')) || !v.Value.Any(char.IsLetterOrDigit) || !mixed && !anyWord) return false;
+            if (!found.Exists(d => d.Line == line.Index && d.Start < v.Index + v.Length && v.Index < d.Start + d.Length))
+                found.Add(new(SensitiveKind.Secret, line.Text.BoundsOf(v.Index, v.Length), line.Index, v.Index, v.Length));
+            return true;
+        }
+    }
+
+    /// <summary>Na mesma altura, à direita e sem um vão maior que o de uma coluna.</summary>
+    private static bool IsRightOf(RectD label, RectD value)
+    {
+        double height = label.Bottom - label.Top;
+        return value.Left >= label.Right && value.Left - label.Right <= height * 20
+            && Math.Abs(value.Center.Y - label.Center.Y) <= Math.Max(height, value.Bottom - value.Top) / 2;
     }
 
     /// <summary>Vem por último e cobre só o que sobrou: um CEP ou termo no meio não pode deixar o resto do endereço à vista.</summary>
@@ -257,8 +292,12 @@ public sealed class SensitiveDetector(IEnumerable<string>? terms = null, IEnumer
     private static bool IsRandom(string s) =>
         s.Trim().Length >= 5 && s.Any(char.IsAsciiDigit) && s.Any(char.IsAsciiLetter) && !s.Contains('@');
 
-    private static readonly Regex LabeledSecret = new(
-        @"(?<![A-Za-z])(?i:(?<w>senha|password|passwd|pwd)|api[ _\-]?key|chave (?:de api|secreta|privada)|secret(?:[ _\-]?key)?|(?:client|app)[ _\-]?secret|(?:access|auth|refresh)[ _\-]?token|token|bearer)(?<sep>[""']? ?[:=] ?| )[""']?(?<v>[^\s""',;]{4,})", Options);
+    private const string SecretName =
+        @"(?<![A-Za-z])(?i:(?<w>senha|password|passwd|pwd)|api[ _\-]?key|chave (?:de api|secreta|privada)|secret(?:[ _\-]?key)?|(?:client|app)[ _\-]?secret|(?:access|auth|refresh)[ _\-]?token|token|bearer)";
+    /// <summary>Linha que termina no rótulo, sem o valor.</summary>
+    private static readonly Regex SecretLabel = new(SecretName + @" ?(?<sep>[:=])? ?$", Options);
+    private static readonly Regex FirstWord = new(@"^[""']?(?<v>[^\s""',;]{4,})", Options);
+    private static readonly Regex LabeledSecret = new(SecretName + @"(?<sep>[""']? ?[:=] ?| )[""']?(?<v>[^\s""',;]{4,})", Options);
     private static readonly HashSet<string> NotSecrets = new(StringComparer.OrdinalIgnoreCase)
         { "obrigatória", "obrigatório", "obrigatoria", "required", "inválida", "inválido", "invalid", "incorreta", "incorrect", "null", "none", "true", "false", "string" };
 

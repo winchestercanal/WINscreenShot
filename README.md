@@ -37,7 +37,7 @@ Seta, linha, retângulo, elipse, caneta, marca-texto, texto e passos numerados. 
 
 Pressione **H** e o app procura e-mail, telefone, CPF, CNPJ, CEP, endereço, cartão, chave Pix, IP, senhas e tokens. Você revisa antes de copiar.
 
-<div align="center"><img src="docs/imagens/dados-sensiveis.png" width="820" alt="E-mail, telefone, CPF e cartão cobertos por tarjas automaticamente"></div>
+<div align="center"><img src="docs/imagens/dados-sensiveis.png" width="820" alt="E-mail, telefone, CPF, cartão e senha cobertos por tarjas automaticamente"></div>
 
 Também há desfoque, mosaico, tarja sólida e uma borracha mágica, que apaga o conteúdo e reconstrói o fundo. A imagem final é achatada: o que a tarja cobriu não vai junto no arquivo.
 
@@ -56,6 +56,12 @@ Com **Ctrl+Alt+T**, selecione uma área e o texto dela é copiado. Serve para v�
 ### 🌐 Traduza sobre a imagem
 
 Com **Ctrl+Alt+G**, a tradução aparece no lugar do texto original e em um painel ao lado, onde você corrige a leitura se precisar. Funciona com o DeepL, usando a sua chave de API, ou com um modelo local no Ollama.
+
+| Original | Traduzido |
+|:---:|:---:|
+| <img src="docs/imagens/traducao-antes.jpg" width="440" alt="Imagem com um título em inglês"> | <img src="docs/imagens/traducao-depois.jpg" width="440" alt="A mesma imagem com o título traduzido para o português"> |
+
+Logotipos e letras decoradas podem ser lidos ou traduzidos por engano, como o "intel" deste exemplo. No painel, dá para corrigir o trecho ou deixá-lo como no original.
 
 ### ⚙️ Do seu jeito
 

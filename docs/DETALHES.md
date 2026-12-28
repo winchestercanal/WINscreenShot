@@ -54,7 +54,7 @@ A imagem copiada, salva ou fixada é achatada e não guarda o original.
 - Na revisão, o X remove uma ocultação, um clique oculta uma palavra e um arrasto oculta uma área. O painel liga e desliga categorias e troca o estilo e a cor da tarja. Esc sai da revisão e mantém tudo oculto.
 - Copiar ou salvar antes do fim da busca espera ela terminar. Se ela falhar, a captura não sai sem aviso.
 - A página "Dados sensíveis" das configurações guarda categorias desligadas, termos sempre ocultos e expressões regulares. Termos e expressões ficam em texto simples em `settings.json`.
-- Dois motores locais leem a imagem: o do Windows mostra o primeiro resultado e o PP-OCRv5 (PaddleOCR) completa. Em 552 amostras com fundo liso, letras de 12 a 20 px e três fontes, o do Windows sozinho permitiu achar 71% dos dados, e os dois juntos, 99,8%. Telas reais podem ter resultado pior: confira antes de compartilhar. Uma senha só é reconhecida quando está logo depois do rótulo, como em `senha: ...`; em colunas separadas ela pode passar.
+- Dois motores locais leem a imagem: o do Windows mostra o primeiro resultado e o PP-OCRv5 (PaddleOCR) completa. Em 552 amostras com fundo liso, letras de 12 a 20 px e três fontes, o do Windows sozinho permitiu achar 71% dos dados, e os dois juntos, 99,8%. Telas reais podem ter resultado pior: confira antes de compartilhar. Uma senha é reconhecida pelo rótulo (`Senha`, `Password`, `API key`): ao lado dele, inclusive em outra coluna, ou logo abaixo. Sem o rótulo por perto, ou em tabelas com várias senhas sob um só título, ela pode passar.
 
 ## Ler texto
 

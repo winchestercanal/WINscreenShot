@@ -117,6 +117,26 @@ public class DetectionTests
             Kinds("Rua das Flores, 123", "Jardim Sul, Campinas - SP", "13010-100"));
     }
 
+    [Theory]
+    [InlineData("Senha:", "Abacate#2024", 120, 0, true)] // coluna ao lado
+    [InlineData("Senha:", "abacate", 120, 0, true)]
+    [InlineData("API key", "a1b2c3d4", 120, 0, true)]
+    [InlineData("Sua senha", "Abacate#2024", 0, 30, true)] // campo abaixo
+    [InlineData("Senha", "Alterar", 120, 0, false)]
+    [InlineData("Senha:", "obrigatória", 120, 0, false)]
+    [InlineData("Senha:", "Continuar", 0, 30, false)]
+    [InlineData("Senha:", "Abacate#2024", 900, 0, false)] // longe demais
+    [InlineData("Senha:", "Abacate#2024", 120, 60, false)] // outra linha da tabela
+    [InlineData("Pedido:", "Abacate#2024", 120, 0, false)]
+    public void Senha_separada_do_rotulo(string label, string value, int x, int y, bool hidden)
+    {
+        OcrLine Line(string text, int left, int top) => new([new(text, new(left, top, left + text.Length * 10, top + 20))]);
+        var found = new SensitiveDetector().Detect(new([Line(label, 0, 0), Line(value, x, y)]));
+        if (!hidden) { Assert.Empty(found); return; }
+        var d = Assert.Single(found);
+        Assert.Equal((Secret, 1, value.Length), (d.Kind, d.Line, d.Length));
+    }
+
     [Fact]
     public void Termo_ou_CEP_no_meio_nao_deixa_o_resto_do_endereco_a_vista()
     {
