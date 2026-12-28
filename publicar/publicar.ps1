@@ -17,6 +17,7 @@ foreach ($antigo in $app, $zip) { if (Test-Path $antigo) { Remove-Item $antigo -
 dotnet publish "$raiz/src/WINscreenShot.App" -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -p:DebugType=none -o $app
 if ($LASTEXITCODE) { throw 'A publicação falhou.' }
 Remove-Item "$app/*.lib" # só servem para compilar
+Copy-Item "$raiz/LICENSE" "$app/LICENSE.txt"
 & "$PSScriptRoot/licencas.ps1" -Destino "$app/LICENCAS.txt" -Assets "$raiz/src/WINscreenShot.App/obj/project.assets.json"
 
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1

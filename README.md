@@ -1,14 +1,116 @@
+<div align="center">
+
+<img src="docs/imagens/icone.png" width="96" alt="Ícone do WINscreenShot">
+
 # WINscreenShot
 
-Captura de tela para Windows 11 com edição no local. Criado pelo [Canal WINchester](https://www.youtube.com/@winchestercanal). O nome do produto e o link do canal ficam em `src/WINscreenShot.Core/AppInfo.cs`.
+**Capture, anote, esconda dados pessoais, copie textos e traduza, tudo na própria tela.**
 
-**Estado:** Fase 7 de 7 (captura, barra no local, anotações, fixar na tela, copiar a cor de um pixel, desfoque, mosaico, tarja, borracha mágica, zoom, leitura de texto, ocultação automática de dados sensíveis, tradução, configurações, versão portátil e instalador).
+Um app de captura de tela gratuito, nativo e em português para Windows 11.
 
-## Compilar, testar e executar
+[![Windows 11](https://img.shields.io/badge/Windows-11-0078D4)](#requisitos)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)](#compilar)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-2ea44f)](LICENSE)
+[![Canal WINchester](https://img.shields.io/badge/YouTube-Canal%20WINchester-FF0000)](https://www.youtube.com/@winchestercanal)
+
+[**Baixar**](https://github.com/winchestercanal/WINscreenShot/releases) · [Recursos](#recursos) · [Atalhos](#atalhos) · [Privacidade](#privacidade) · [Detalhes](docs/DETALHES.md)
+
+<img src="docs/imagens/anotacoes.png" width="900" alt="Captura com seta, retângulo, passos numerados, desfoque e a barra de ferramentas">
+
+</div>
+
+## Por que usar
+
+Aperte o atalho, selecione e pressione **Ctrl+C**. O caminho comum é só esse. O resto fica a um clique, na barra que aparece ao lado da seleção, sem abrir um editor à parte.
+
+- **Rápido:** nos testes, a tela de captura abriu em 136 ms (mediana de 50 capturas no PC de desenvolvimento).
+- **Privado:** captura, leitura de texto e detecção de dados rodam no seu PC. Sem conta e sem telemetria própria.
+- **Leve em repouso:** fica na bandeja sem consumo de CPU mensurável enquanto espera.
+
+## Recursos
+
+### ✏️ Anote sem sair da tela
+
+Seta, linha, retângulo, elipse, caneta, marca-texto, texto e passos numerados. Tudo pode ser movido, editado e desfeito sem limite. Use o scroll para ampliar em até 1600% e **Ctrl+P** para fixar a captura na tela.
+
+### 🛡️ Esconda dados pessoais com uma tecla
+
+Pressione **H** e o app procura e-mail, telefone, CPF, CNPJ, CEP, endereço, cartão, chave Pix, IP, senhas e tokens. Você revisa antes de copiar.
+
+<div align="center"><img src="docs/imagens/dados-sensiveis.png" width="820" alt="E-mail, telefone, CPF e cartão cobertos por tarjas automaticamente"></div>
+
+Também há desfoque, mosaico, tarja sólida e uma borracha mágica, que apaga o conteúdo e reconstrói o fundo. A imagem final é achatada: o que a tarja cobriu não vai junto no arquivo.
+
+> A detecção ajuda, mas não é infalível. Confira a imagem antes de compartilhar.
+
+### 🎨 Copie qualquer cor
+
+Clique em um pixel e a cor vai para a área de transferência. O **botão do meio** abre o histórico, com cada cor em HEX, RGB, HSL, HSV, HCL, CMYK, cor web e nome em português.
+
+<div align="center"><img src="docs/imagens/cores.png" width="620" alt="Histórico de cores com os oito formatos"></div>
+
+### 🔤 Copie o texto de imagens
+
+Com **Ctrl+Alt+T**, selecione uma área e o texto dela é copiado. Serve para vídeos, fotos e janelas que não deixam selecionar.
+
+### 🌐 Traduza sobre a imagem
+
+Com **Ctrl+Alt+G**, a tradução aparece no lugar do texto original e em um painel ao lado, onde você corrige a leitura se precisar. Funciona com o DeepL, usando a sua chave de API, ou com um modelo local no Ollama.
+
+### ⚙️ Do seu jeito
+
+Tema claro ou escuro, atalhos, ação de cada botão do mouse, formato padrão da cor, pasta, nome dos arquivos e formato PNG, JPG ou WebP.
+
+## Baixar
+
+Na página de [**Releases**](https://github.com/winchestercanal/WINscreenShot/releases):
+
+| Arquivo | Para quem |
+|---|---|
+| `WINscreenShot-…-instalador.exe` | Quer instalar normalmente. Não pede administrador. |
+| `WINscreenShot-…-portatil.zip` | Quer só extrair e usar. Tudo fica na pasta do programa. |
+
+Os dois já incluem o .NET. Como ainda não há assinatura digital, o Windows pode mostrar o aviso "O Windows protegeu o computador". Baixe somente por esta página.
+
+### Requisitos
+
+Windows 11 de 64 bits. A tradução precisa de uma chave do DeepL ou do Ollama; o resto funciona sem internet.
+
+## Atalhos
+
+| Ação | Atalho |
+|---|---|
+| Selecionar uma área | Arrastar |
+| Copiar a cor | Clique |
+| Capturar a janela destacada | Botão direito |
+| Histórico de cores | Botão do meio |
+| Copiar / salvar / salvar como | **Ctrl+C** / **Ctrl+S** / **F12** |
+| Fixar na tela | **Ctrl+P** |
+| Esconder dados sensíveis | **H** |
+| Selecionar texto da imagem | **O** |
+| Traduzir | **G** |
+| Desfazer / refazer | **Ctrl+Z** / **Ctrl+Y** |
+| Sair | **Esc** |
+
+A lista completa está em [Detalhes](docs/DETALHES.md#teclas-no-overlay). Os atalhos que abrem a captura podem ser trocados nas configurações.
+
+## Privacidade
+
+- A imagem **nunca** sai do seu PC pelo app.
+- Só a tradução usa a rede, e envia apenas o texto. Antes do primeiro envio, o app mostra o que será enviado e pede permissão.
+- O que você escondeu não é lido nem enviado.
+- A chave do DeepL é guardada com a criptografia do Windows (DPAPI).
+- O registro técnico não guarda o texto lido nem os dados encontrados.
+
+Os pormenores, inclusive o comportamento do ONNX Runtime, estão em [Dados locais](docs/DETALHES.md#dados-locais).
+
+## Compilar
 
 Requer Windows 11 e o SDK do .NET 10.
 
 ```powershell
+git clone https://github.com/winchestercanal/WINscreenShot.git
+cd WINscreenShot
 dotnet build WINscreenShot.sln -c Release
 dotnet run --project tests/WINscreenShot.Tests
 .\src\WINscreenShot.App\bin\Release\net10.0-windows10.0.26100.0\WINscreenShot.exe
@@ -16,95 +118,19 @@ dotnet run --project tests/WINscreenShot.Tests
 
 `RealScreenTests` captura os monitores reais para comparar os dois métodos de captura; nenhuma imagem é gravada.
 
-## Gerar a versão portátil e o instalador
+<details>
+<summary><b>Gerar o instalador e a versão portátil</b></summary>
 
 ```powershell
 pwsh publicar\publicar.ps1
 ```
 
-Os arquivos saem em `artifacts`. Já incluem o .NET, então quem recebe não instala mais nada. O instalador exige o [Inno Setup 6](https://jrsoftware.org/isinfo.php) neste PC; sem ele, só a versão portátil é gerada.
+Os arquivos saem em `artifacts`. O instalador exige o [Inno Setup 6](https://jrsoftware.org/isinfo.php); sem ele, só a versão portátil é gerada. Desinstalar mantém as configurações em `%APPDATA%\WINscreenShot`.
 
-- **Instalador:** instala para o usuário atual, sem pedir administrador. Desinstalar mantém as configurações em `%APPDATA%\WINscreenShot`.
-- **Portátil:** guarda tudo na pasta `Dados`, ao lado do programa. A chave do DeepL é criptografada para a sua conta neste PC, então em outro computador é preciso colá-la de novo.
-- Os dois não têm assinatura digital, e o Windows pode avisar que o aplicativo não é reconhecido.
+</details>
 
-## Configurações
-
-"Configurações…", no menu da bandeja, reúne tema, atalhos, ações dos cliques, formato da cor, pasta, nome e formato dos arquivos (PNG, JPG ou WebP sem perda), o que fazer ao concluir, dados sensíveis, idiomas da leitura e tradução. Nada muda até **Salvar**.
-
-## Teclas no overlay
-
-| Tecla | Ação |
-|---|---|
-| Clique | Copia a cor do pixel, no formato escolhido nas configurações (HEX por padrão), e fecha |
-| Botão direito | Seleciona a janela destacada |
-| Botão do meio | Abre o histórico de cores, com todos os formatos |
-| Arrastar | Seleciona uma área |
-| V, A, L, R, E, P, M, T, N | Selecionar, seta, linha, retângulo, elipse, caneta, marca-texto, texto, passos (a mesma tecla desliga) |
-| D, Q, B, X | Desfoque, mosaico, tarja sólida, borracha mágica (retângulo ou pincel) |
-| O | Modo Texto: arraste sobre as palavras, duplo clique pega uma, Ctrl+A todas, Ctrl+C copia o texto |
-| H | Encontra e oculta os dados sensíveis e abre a revisão |
-| G | Traduz a área, ou o texto selecionado no modo Texto, e abre ou fecha o painel |
-| Scroll do mouse | Amplia a área em até 1600% (botão do meio arrasta a imagem) |
-| Shift ao desenhar | Quadrado, círculo ou linha em ângulos de 45° |
-| Shift no marca-texto | Traço livre (sem Shift ele é reto) |
-| Duplo clique em um texto | Edita o texto (Esc ou Ctrl+Enter conclui) |
-| Delete | Exclui o objeto selecionado |
-| Ctrl+Z / Ctrl+Y | Desfaz / refaz, sem limite |
-| Setas | Move o objeto selecionado ou a seleção em 1 px (com Ctrl, 10 px) |
-| Shift + setas | Redimensiona pela borda direita ou inferior |
-| Ctrl+C | Copia e fecha |
-| Ctrl+S | Salva na pasta padrão e fecha |
-| Ctrl+P | Fixa na tela (duplo clique ou Esc fecha a janela fixada) |
-| F12 | Salvar como |
-| Esc | Sai do texto, da ferramenta, do objeto e do zoom; depois fecha |
-
-## Cores
-
-- O painel do botão do meio mostra a cor sob o mouse e as 24 últimas copiadas. Clicar em um formato copia e fecha; **Ctrl+C** copia no formato padrão.
-- Formatos: HEX, RGB, HSL, HSV, HCL (como `lch()`, aceito pelo CSS), CMYK, cor web (nome do CSS) e nome em português.
-- CMYK é uma conversão direta, sem perfil de impressão. Cor web e nome usam a cor conhecida mais próxima, e o painel avisa quando não é exata.
-- O histórico fica em `cores.json`, na pasta de dados, e pode ser apagado nas configurações, na página "Cores e cliques". Lá também dá para inverter os botões esquerdo e direito.
-
-## Ocultar informações
-
-- **Tarja sólida** é a opção segura para senhas e chaves: nenhum pixel coberto entra na imagem.
-- **Borracha mágica** também não usa os pixels cobertos. Fundo liso recebe a cor dominante da borda, degradê é interpolado e textura é reconstruída (Telea, OpenCV). Texturas fortes ficam com aparência borrada.
-- **Desfoque e mosaico** são calculados a partir do original, então versões leves podem ser revertidas.
-
-A imagem copiada, salva ou fixada é achatada e não guarda o original.
-
-## Dados sensíveis
-
-- **H** procura na área e oculta na hora: e-mail, telefone, CPF e CNPJ (com dígitos conferidos), CEP, endereço (rua com número, ou o campo abaixo de um rótulo "Endereço"), cartão (Luhn), chave Pix aleatória, IPv4 e IPv6, MAC, chave de produto, senhas e tokens comuns, e o nome de usuário em caminhos.
-- Na revisão, o X remove uma ocultação, um clique oculta uma palavra e um arrasto oculta uma área. O painel liga e desliga categorias e troca o estilo e a cor da tarja. Esc sai da revisão e mantém tudo oculto.
-- Copiar ou salvar antes do fim da busca espera ela terminar. Se ela falhar, a captura não sai sem aviso.
-- A página "Dados sensíveis" das configurações guarda categorias desligadas, termos sempre ocultos e expressões regulares. Termos e expressões ficam em texto simples em `settings.json`.
-- Dois motores locais leem a imagem: o do Windows mostra o primeiro resultado e o PP-OCRv5 (PaddleOCR) completa. Em 552 amostras com fundo liso, letras de 12 a 20 px e três fontes, o do Windows sozinho permitiu achar 71% dos dados, e os dois juntos, 99,8%. Telas reais podem ter resultado pior: confira antes de compartilhar.
-
-## Ler texto
-
-- **Ctrl+Alt+T** (alterável nas configurações): selecione uma área e o texto dela vai direto para a área de transferência.
-- O reconhecimento usa o OCR do Windows (`Windows.Media.Ocr`) e roda no próprio PC. O motor fica atrás de `IOcrEngine`.
-- A imagem é ampliada até 2,5 vezes antes da leitura. Com letras de 12 px isso baixou o erro de 18% para 5% nos testes.
-- Áreas ocultadas são lidas já ocultas.
-- Limites do motor: às vezes ele junta palavras vizinhas e troca caracteres parecidos (`l` e `1`, `U` e `lJ`), mais em fontes de código.
-- Idiomas ausentes podem ser instalados na página "Leitura de texto" das configurações. Quem baixa é o Windows Update.
-
-## Traduzir
-
-- **Ctrl+Alt+G** seleciona uma área e já traduz; com a captura aberta, **G** faz o mesmo. A tradução aparece sobre a imagem e no painel ao lado, com o original. Ctrl+Z tira a tradução da imagem.
-- O texto é traduzido por parágrafos. Na imagem, o original é apagado pela borracha mágica e a letra diminui se a tradução não couber.
-- Títulos e textos sobre fotos passam por uma segunda leitura local, mais lenta. A tradução mantém a cor, o negrito e as maiúsculas, e ganha um contorno para continuar legível. Letras muito decoradas ainda podem ser lidas errado.
-- **Corrigir a leitura:** clique em um trecho do **Original**, no painel, e digite. **Enter** ou **Traduzir correções** traduz só o que mudou. Um campo vazio deixa aquele trecho como está na imagem. As correções valem para a captura aberta.
-- **DeepL** (padrão): precisa de uma chave de API sua; a janela de configuração da tradução mostra o passo a passo. O plano gratuito (Developer) dá 1 milhão de caracteres no total, e os termos dele não permitem enviar dados pessoais. **Ollama** (opcional): usa um modelo instalado por você, no seu PC ou em outro servidor compatível.
-- Só o texto é enviado, nunca a imagem. Antes do primeiro envio para cada destino fora deste PC, o app mostra o texto e pede permissão. Isso inclui servidores na rede e modelos de nuvem do Ollama.
-- O que estiver ocultado não é lido nem enviado. Para não enviar um dado, oculte-o antes de traduzir.
-- A chave fica em `settings.json`, criptografada com DPAPI: só a sua conta do Windows neste PC consegue ler.
-- Copiar ou salvar durante a tradução espera ela terminar. Se ela falhar, a captura continua aberta.
-- O idioma de origem depende do que o OCR do Windows consegue ler: japonês ou russo, por exemplo, exigem o idioma instalado no Windows.
-
-## Estrutura
+<details>
+<summary><b>Estrutura do projeto</b></summary>
 
 - `WINscreenShot.Core`: geometria, sessão do overlay, anotações, imagem, configurações. Sem interface gráfica.
 - `WINscreenShot.Capture`: Windows.Graphics.Capture, GDI de reserva, HDR, monitores e janelas.
@@ -114,11 +140,7 @@ A imagem copiada, salva ou fixada é achatada e não guarda o original.
 - `WINscreenShot.App`: bandeja, atalho, overlay, barra, janela fixada, configurações e textos (`Resources/Texts.resx`).
 - `publicar`: versão portátil, instalador e a lista de licenças que acompanha os dois.
 
-## Dados locais
-
-Configurações e log técnico ficam em `%APPDATA%\WINscreenShot`, ou na pasta `Dados` da versão portátil. O log guarda tempos e tipos de erro, nunca o conteúdo da tela nem o texto lido. A variável `WINSCREENSHOT_DATA` troca essa pasta. O app só acessa a rede para traduzir ou testar o tradutor, quando você pede.
-
-O ONNX Runtime oficial registra eventos de uso no Windows (ETW). O app desliga esses eventos, mas a documentação dele avisa que um evento mínimo de inicialização pode ser registrado antes disso. Pelo código do app, nenhuma imagem ou texto é enviado.
+</details>
 
 ## Dependências
 
@@ -135,3 +157,15 @@ O ONNX Runtime oficial registra eventos de uso no Windows (ETW). O app desliga e
 | Microsoft.Windows.SDK.NET.Ref | Termos do Windows SDK | Acesso às APIs do Windows, incluído no pacote |
 | Inno Setup | Licença própria, gratuita | Somente gerar o instalador |
 | xunit.v3 | Apache-2.0 | Somente testes |
+
+A lista completa, com os textos das licenças, acompanha o app no arquivo `LICENCAS.txt`.
+
+## Contribuir
+
+Encontrou um problema ou tem uma ideia? Abra uma [issue](https://github.com/winchestercanal/WINscreenShot/issues) e conte a versão do Windows, o que você fez e o que aconteceu. Antes de anexar uma captura, confira se ela não mostra dados pessoais.
+
+## Autor e licença
+
+Criado pelo **[Canal WINchester](https://www.youtube.com/@winchestercanal)**. Se a ferramenta ajudou você, inscreva-se no canal.
+
+Distribuído sob a [licença MIT](LICENSE): você pode usar, modificar e redistribuir, desde que mantenha o aviso de autoria. As dependências têm licenças próprias, listadas acima.
