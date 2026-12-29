@@ -193,10 +193,7 @@ public sealed class AnnotationEditor
         };
     }
 
-    /// <summary>
-    /// Apaga o que estiver no caminho desde o último ponto. Áreas ocultadas e traduções ficam: passar por cima de uma seta
-    /// não pode revelar o que está sob a tarja. Elas saem com um clique direto.
-    /// </summary>
+    /// <summary>Apaga tudo o que estiver no caminho desde o último ponto, inclusive ocultações e traduções.</summary>
     private void EraseTo(PointD p)
     {
         double tolerance = ToleranceDip * _reach;
@@ -204,7 +201,7 @@ public sealed class AnnotationEditor
         for (int i = 1; i <= steps; i++)
         {
             var at = new PointD(_start.X + (p.X - _start.X) * i / steps, _start.Y + (p.Y - _start.Y) * i / steps);
-            _erased = _erased.Union(_document.Items.Where(a => !a.Kind.IsRedaction() && a.Kind != ToolKind.Translation && a.HitTest(at, tolerance)).Select(a => a.Id));
+            _erased = _erased.Union(_document.Items.Where(a => a.HitTest(at, tolerance)).Select(a => a.Id));
         }
         _start = p;
     }

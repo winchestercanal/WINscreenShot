@@ -236,7 +236,7 @@
   <data name="ColorHistoryClearing" xml:space="preserve"><value>O histórico será apagado quando você salvar.</value></data>
   <data name="LensTipsWindow" xml:space="preserve"><value>Clique: janela&#10;Botão direito: cor&#10;Botão do meio: histórico</value></data>
   <data name="ToolObjectEraser" xml:space="preserve"><value>Borracha</value></data>
-  <data name="NoteObjectEraser" xml:space="preserve"><value>Apaga inteiro cada objeto que você tocar.&#10;Tarjas, desfoques e traduções só saem com um clique direto.</value></data>
+  <data name="NoteObjectEraser" xml:space="preserve"><value>Apaga inteiro cada objeto que você tocar,&#10;inclusive tarjas, desfoques e traduções</value></data>
   <data name="TipEyedropper" xml:space="preserve"><value>Conta-gotas (I)&#10;Clique e escolha um pixel, ou arraste até ele</value></data>
   <data name="LensSampleTips" xml:space="preserve"><value>Clique: usar a cor&#10;Scroll: ampliar&#10;Esc: cancelar</value></data>
 </root>

@@ -47,7 +47,7 @@ Como cada recurso funciona, o que ele garante e onde estão os limites. A aprese
 - O conta-gotas aparece ao lado das cores em todas as ferramentas que têm cor, inclusive na tarja da revisão de dados sensíveis. Clique nele e depois no pixel, ou arraste dele até o pixel e solte. O scroll amplia e Esc ou o botão direito cancelam.
 - Dentro da seleção, ele lê a cor como você a vê, já com as anotações. Fora dela, lê a cor da tela.
 - A borracha precisa encostar no traço: o meio vazio de um retângulo sem preenchimento não conta.
-- Tarjas, desfoques, mosaicos e traduções só saem com um clique direto da borracha. Passar por cima deles arrastando não os apaga, para não revelar sem querer o que está escondido.
+- Ela também apaga tarjas, desfoques, mosaicos, a borracha mágica e traduções, e o conteúdo original volta a aparecer. Ctrl+Z desfaz.
 
 ## Ocultar informações
 

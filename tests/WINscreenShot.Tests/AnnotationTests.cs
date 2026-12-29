@@ -55,19 +55,23 @@ public class AnnotationTests
         Assert.Equal(ToolKind.ObjectEraser, e.Tool);
     }
 
-    [Fact]
-    public void Borracha_so_tira_uma_ocultacao_com_clique_direto()
+    [Theory]
+    [InlineData(ToolKind.Bar)]
+    [InlineData(ToolKind.Blur)]
+    [InlineData(ToolKind.Mosaic)]
+    [InlineData(ToolKind.Eraser)]
+    public void Borracha_arrastada_tambem_apaga_ocultacoes(ToolKind kind)
     {
-        var e = With(ToolKind.Bar);
-        Drag(e, new(0, 0), new(200, 100));
+        var e = With(kind);
+        Drag(e, new(100, 0), new(200, 100));
         e.SelectTool(ToolKind.Arrow);
-        Drag(e, new(50, 50), new(150, 50));
+        Drag(e, new(250, 50), new(350, 50));
+        var all = e.Visible;
         e.SelectTool(ToolKind.ObjectEraser);
-        Drag(e, new(100, 50), new(120, 80));
-        Assert.Equal(ToolKind.Bar, Assert.Single(e.Visible).Kind);
-        e.PointerDown(new(100, 50), 1, true, false);
-        e.PointerUp();
+        Drag(e, new(20, 50), new(300, 50));
         Assert.Empty(e.Visible);
+        e.Undo();
+        Assert.Equal(all, e.Visible);
     }
 
     [Theory]
