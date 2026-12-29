@@ -16,6 +16,8 @@ Como cada recurso funciona, o que ele garante e onde estão os limites. A aprese
 | Arrastar | Seleciona uma área |
 | V, A, L, R, E, P, M, T, N | Selecionar, seta, linha, retângulo, elipse, caneta, marca-texto, texto, passos (a mesma tecla desliga) |
 | D, Q, B, X | Desfoque, mosaico, tarja sólida, borracha mágica (retângulo ou pincel) |
+| W | Borracha: apaga inteiro cada objeto tocado, com clique ou arrasto; um arrasto se desfaz de uma vez |
+| I | Conta-gotas, quando as cores estão à vista |
 | O | Modo Texto: arraste sobre as palavras, duplo clique pega uma, Ctrl+A todas, Ctrl+C copia o texto |
 | H | Encontra e oculta os dados sensíveis e abre a revisão |
 | G | Traduz a área, ou o texto selecionado no modo Texto, e abre ou fecha o painel |
@@ -39,6 +41,13 @@ Como cada recurso funciona, o que ele garante e onde estão os limites. A aprese
 - Formatos: HEX, RGB, HSL, HSV, HCL (como `lch()`, aceito pelo CSS), CMYK, cor web (nome do CSS) e nome em português.
 - CMYK é uma conversão direta, sem perfil de impressão. Cor web e nome usam a cor conhecida mais próxima, e o painel avisa quando não é exata.
 - O histórico fica em `cores.json`, na pasta de dados, e pode ser apagado nas configurações, na página "Cores e cliques". Lá também dá para inverter os botões esquerdo e direito.
+
+## Conta-gotas e borracha
+
+- O conta-gotas aparece ao lado das cores em todas as ferramentas que têm cor, inclusive na tarja da revisão de dados sensíveis. Clique nele e depois no pixel, ou arraste dele até o pixel e solte. O scroll amplia e Esc ou o botão direito cancelam.
+- Dentro da seleção, ele lê a cor como você a vê, já com as anotações. Fora dela, lê a cor da tela.
+- A borracha precisa encostar no traço: o meio vazio de um retângulo sem preenchimento não conta.
+- Tarjas, desfoques, mosaicos e traduções só saem com um clique direto da borracha. Passar por cima deles arrastando não os apaga, para não revelar sem querer o que está escondido.
 
 ## Ocultar informações
 

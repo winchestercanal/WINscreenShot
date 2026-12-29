@@ -7,6 +7,7 @@ using WINscreenShot.App.Resources;
 using WINscreenShot.App.Sensitive;
 using WINscreenShot.Core.Annotations;
 using WINscreenShot.Core.Detection;
+using WINscreenShot.Core.Geometry;
 using WINscreenShot.Core.Overlay;
 using WINscreenShot.Imaging;
 
@@ -20,6 +21,8 @@ public sealed record CategoryChip(SensitiveKind Kind, string Text, bool IsOn);
 /// <summary>Reflete a sessão na barra e traduz os cliques em ações.</summary>
 public sealed partial class ToolbarViewModel : ObservableObject
 {
+    public const Key EyedropperKey = Key.I;
+
     private readonly OverlaySession _session;
     private readonly Action<OverlayAction> _run;
     private ToolStyle? _style;
@@ -143,6 +146,11 @@ public sealed partial class ToolbarViewModel : ObservableObject
     /// <returns>false se a tecla não pertence a nenhuma ferramenta.</returns>
     public bool SelectByKey(Key key)
     {
+        if (key == EyedropperKey && CanSample)
+        {
+            BeginSampling();
+            return true;
+        }
         if (Tools.FirstOrDefault(t => t.Key == key) is not { } tool) return false;
         SelectTool(tool);
         return true;
@@ -186,6 +194,15 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     [RelayCommand]
     private void PickColor(Swatch swatch) => SetColor(swatch.Color);
+
+    /// <summary>As cores estão à vista: há onde pôr a cor do conta-gotas.</summary>
+    private bool CanSample => ShowReview ? ShowBarColor : ShowStyles && HasOptions && SupportsColor;
+
+    /// <param name="press">Onde o botão foi pressionado, quando a cor pode ser escolhida arrastando.</param>
+    public void BeginSampling(PixelPoint? press = null) => _session.BeginSampling(c => SetColor(c.R << 16 | c.G << 8 | c.B), press);
+
+    [RelayCommand]
+    private void Sample() => BeginSampling();
 
     private void SetColor(int rgb)
     {

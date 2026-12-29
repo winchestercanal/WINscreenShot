@@ -27,6 +27,10 @@ public sealed class OverlaySession
     private PointD? _areaStart;
     private PixelRect? _scanned, _translated;
     private bool _dragging, _dragView, _selectingText;
+    private Action<PixelColor>? _sample;
+    private PixelPoint? _samplePress;
+    private bool _sampleReady;
+    private PixelBuffer? _flat;
 
     /// <param name="windows">Janelas visíveis, da frente para trás.</param>
     public OverlaySession(FrozenScreen screen, IReadOnlyList<PixelRect> windows, PixelPoint cursor, AnnotationEditor annotations, SensitiveReview? review = null)
@@ -72,6 +76,10 @@ public sealed class OverlaySession
     public PixelColor? Palette { get; private set; }
     /// <summary>Ponto da tela onde o painel de cores foi pedido.</summary>
     public PixelPoint PaletteAt { get; private set; }
+    /// <summary>Conta-gotas ativo: o próximo clique, ou o fim do arrasto, escolhe a cor de um pixel.</summary>
+    public bool Sampling => _sample is not null;
+    /// <summary>Monta a área com as anotações, para o conta-gotas ver o mesmo que o usuário.</summary>
+    public Func<PixelRect, PixelBuffer>? Flatten { get; set; }
     /// <summary>Painel da tradução aberto. Não é um modo: as ferramentas continuam funcionando.</summary>
     public bool TranslationOpen { get; private set; }
     public TranslationState Translation { get; private set; } = TranslationState.Reading;
@@ -92,8 +100,8 @@ public sealed class OverlaySession
 
     public PixelRect? Selection => _editor.Selection;
     public bool IsEditing => _editor.IsEditing;
-    public bool ShowMagnifier => Palette is null && (Selection is null || IsEditing);
-    public bool ShowToolbar => Selection is not null && !IsEditing && !IsTextCapture;
+    public bool ShowMagnifier => Palette is null && (Selection is null || IsEditing || Sampling);
+    public bool ShowToolbar => Selection is not null && !IsEditing && !IsTextCapture && !Sampling;
 
     /// <summary>Área que as ações usam: a seleção ou, antes dela, o alvo destacado.</summary>
     public PixelRect? Target => Selection ?? Hover;
@@ -103,6 +111,12 @@ public sealed class OverlaySession
     public void PointerDown(PixelPoint p, bool isDoubleClick = false)
     {
         if (ClosePalette()) return; // clicar fora só fecha o painel
+        if (Sampling)
+        {
+            (_samplePress, _sampleReady) = (null, true);
+            PointerMove(p);
+            return;
+        }
         _dragView = MonitorLayout.At(Monitors, p) == View.Monitor;
         _dragging = true;
         p = Cursor = ToImage(p);
@@ -126,9 +140,16 @@ public sealed class OverlaySession
 
     public void PointerMove(PixelPoint p, bool constrain = false)
     {
+        if (_samplePress is { } press && Math.Max(Math.Abs(p.X - press.X), Math.Abs(p.Y - press.Y)) >= DragThresholdDip * MonitorLayout.At(Monitors, p).Scale)
+            (_samplePress, _sampleReady) = (null, true); // saiu do botão: soltar já escolhe
         p = ToImage(p);
         if (p == Cursor || Palette is not null) return;
         Cursor = p;
+        if (Sampling)
+        {
+            Notify();
+            return;
+        }
         if (_pressed is { } start && IsDrag(start, p))
         {
             _pressed = null;
@@ -147,6 +168,12 @@ public sealed class OverlaySession
     {
         PointerMove(p, constrain);
         p = Cursor;
+        if (Sampling)
+        {
+            _samplePress = null; // clique no botão: espera o clique no pixel
+            if (_sampleReady && ColorAt(p) is { } sampled) EndSampling(sampled);
+            return;
+        }
         (_dragging, _selectingText) = (false, false);
         ReleaseReview();
         bool click = _pressed is not null && Selection is null;
@@ -169,7 +196,7 @@ public sealed class OverlaySession
     /// <summary>Clique com o botão direito: só vale antes de haver seleção.</summary>
     public void RightClick(PixelPoint p)
     {
-        if (ClosePalette() || Selection is not null || _pressed is not null || IsEditing) return;
+        if (EndSampling() || ClosePalette() || Selection is not null || _pressed is not null || IsEditing) return;
         PointerMove(p);
         Click(Cursor, LeftClick == ClickAction.CopyColor ? ClickAction.CaptureWindow : ClickAction.CopyColor);
     }
@@ -194,13 +221,38 @@ public sealed class OverlaySession
     /// <summary>Abre o painel de cores com o pixel sob o mouse.</summary>
     public void OpenPalette(PixelPoint p)
     {
-        if (_pressed is not null || IsEditing || Annotations.IsDragging) return;
+        if (Sampling || _pressed is not null || IsEditing || Annotations.IsDragging) return;
         ClosePalette();
         PointerMove(p);
         if (Screen.ColorAt(Cursor) is not { } color) return;
         (Palette, PaletteAt) = (color, p);
         Notify();
     }
+
+    /// <param name="pick">Recebe a cor escolhida.</param>
+    /// <param name="press">Onde o botão do conta-gotas foi pressionado. Arrastar a partir dali escolhe ao soltar.</param>
+    public void BeginSampling(Action<PixelColor> pick, PixelPoint? press = null)
+    {
+        if (Selection is not { } area || IsEditing || Annotations.IsDragging) return;
+        ClosePalette();
+        _flat = Annotations.Visible.IsEmpty ? null : Flatten?.Invoke(area);
+        (_sample, _samplePress, _sampleReady) = (pick, press, false);
+        Notify();
+    }
+
+    /// <returns>false se o conta-gotas não estava ativo.</returns>
+    public bool EndSampling(PixelColor? color = null)
+    {
+        if (_sample is not { } pick) return false;
+        (_sample, _samplePress, _sampleReady, _flat) = (null, null, false, null);
+        if (color is { } c) pick(c);
+        Notify();
+        return true;
+    }
+
+    /// <summary>Cor que o usuário vê no ponto: com o conta-gotas, as anotações contam.</summary>
+    public PixelColor? ColorAt(PixelPoint p) =>
+        _flat is { } flat && Selection is { } s && s.Contains(p) ? flat[p.X - s.X, p.Y - s.Y] : Screen.ColorAt(p);
 
     /// <returns>false se ele já estava fechado.</returns>
     public bool ClosePalette()
@@ -234,7 +286,7 @@ public sealed class OverlaySession
     /// <summary>Esc: cancela o arrasto, sai do texto, da ferramenta e do zoom. Retorna false quando a captura deve fechar.</summary>
     public bool Escape()
     {
-        if (ClosePalette() || CancelPointer()) return true;
+        if (EndSampling() || ClosePalette() || CancelPointer()) return true;
         if (Text is { HasSelection: true }) Text.Clear();
         else if (TextMode || ReviewMode) LeaveModes();
         else if (!Annotations.Escape())
@@ -451,7 +503,7 @@ public sealed class OverlaySession
     {
         get
         {
-            if (Selection is not { } selection) return CursorShape.Cross;
+            if (Selection is not { } selection || Sampling) return CursorShape.Cross;
             var p = Center(Cursor);
             if (RemoveButtonAt(p) is not null) return CursorShape.Hand;
             if (!TextMode && !ReviewMode && Annotations.HandleAt(p, ReachAtCursor) is { } i) return ShapeOf(Annotations.Selected!, i);
@@ -459,6 +511,7 @@ public sealed class OverlaySession
             if (handle is not (SelectionHandle.None or SelectionHandle.Move)) return ShapeOf(handle);
             if (TextMode) return selection.Contains(Cursor) ? CursorShape.Text : CursorShape.Cross;
             if (ReviewMode) return CursorShape.Cross;
+            if (Annotations.Tool == ToolKind.ObjectEraser) return selection.Contains(Cursor) && (Annotations.IsDragging || Annotations.ObjectAt(p, ReachAtCursor) is not null) ? CursorShape.Hand : CursorShape.Cross;
             if (Annotations.ObjectAt(p, ReachAtCursor) is { } o)
                 return Annotations.Tool == ToolKind.Text && o.Kind == ToolKind.Text ? CursorShape.Text : CursorShape.Move;
             if (Annotations.Tool is { } tool) return tool == ToolKind.Text && selection.Contains(Cursor) ? CursorShape.Text : CursorShape.Cross;

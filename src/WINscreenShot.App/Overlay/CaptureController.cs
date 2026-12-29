@@ -104,6 +104,7 @@ public sealed class CaptureController
             _session = NewSession(screen, windows, kind);
             _redactions = new RedactionLayer(screen, e => Log.Error("Ocultação", e));
             _session.ColorPicked += color => _ = CopyColorAsync(color, _session.ColorFormat);
+            _session.Flatten = area => AnnotationRenderer.Compose(screen.Crop(area), area, _session.Annotations.Visible, _redactions);
             _session.TextNeeded += () => _ = ReadTextAsync();
             _session.ScanNeeded += () => { if (_scan.IsCompleted) _scan = ScanAsync(); };
             _session.TranslationNeeded += () => _ = TranslateAsync();

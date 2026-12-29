@@ -30,6 +30,15 @@ public partial class ToolbarView : UserControl
     /// <summary>Onde a barra está, com o espaço das opções.</summary>
     public DipRect Area { get; private set; }
 
+    /// <summary>O conta-gotas foi pressionado; quem captura o mouse é a janela.</summary>
+    public event Action? EyedropperPressed;
+
+    private void OnEyedropperDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        EyedropperPressed?.Invoke();
+    }
+
     // Cliques nos painéis não podem chegar à área de desenho.
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e) => e.Handled = true;
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) => e.Handled = true;

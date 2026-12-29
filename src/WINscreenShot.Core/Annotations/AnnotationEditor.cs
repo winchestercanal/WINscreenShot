@@ -8,7 +8,7 @@ public sealed record TextDraft(Guid? ExistingId, PointD Position, ToolStyle Styl
 /// <summary>Máquina de estados das ferramentas: desenhar, selecionar, mover, redimensionar e editar.</summary>
 public sealed class AnnotationEditor
 {
-    private enum Operation { None, Draw, Move, Resize }
+    private enum Operation { None, Draw, Move, Resize, Erase }
 
     private const double ToleranceDip = 6;
 
@@ -19,6 +19,9 @@ public sealed class AnnotationEditor
     private Annotation? _original, _draft;
     private PointD _start;
     private int _handle;
+    private double _reach;
+    /// <summary>Objetos tocados pela borracha neste arrasto; só saem do documento ao soltar.</summary>
+    private ImmutableHashSet<Guid> _erased = [];
 
     public AnnotationEditor(IReadOnlyDictionary<ToolKind, ToolStyle> styles, TextMeasurer measure)
     {
@@ -42,6 +45,7 @@ public sealed class AnnotationEditor
         get
         {
             var items = _document.Items;
+            if (!_erased.IsEmpty) return items.RemoveAll(a => _erased.Contains(a.Id));
             if (Text?.ExistingId is { } hidden) return items.RemoveAll(a => a.Id == hidden);
             if (_draft is not { } d) return items;
             int i = items.FindIndex(a => a.Id == d.Id);
@@ -52,9 +56,9 @@ public sealed class AnnotationEditor
     public Annotation? Selected => _draft is { } d && d.Id == SelectedId ? d : _document.Find(SelectedId);
 
     /// <summary>Tipo cujas opções o painel mostra.</summary>
-    public ToolKind? StyleKind => Text is not null ? ToolKind.Text : Selected?.Kind ?? Tool;
+    public ToolKind? StyleKind => Text is not null ? ToolKind.Text : Selected?.Kind ?? (Tool == ToolKind.ObjectEraser ? null : Tool);
 
-    public ToolStyle? CurrentStyle => Text?.Style ?? Selected?.Style ?? (Tool is { } t ? _styles[t] : null);
+    public ToolStyle? CurrentStyle => Text?.Style ?? Selected?.Style ?? (StyleKind is { } t ? _styles[t] : null);
 
     public void SelectTool(ToolKind? tool)
     {
@@ -102,6 +106,7 @@ public sealed class AnnotationEditor
     public Annotation? ObjectAt(PointD p, double scale)
     {
         double tolerance = ToleranceDip * scale;
+        if (Tool == ToolKind.ObjectEraser) return Visible.FindLast(a => a.HitTest(p, tolerance));
         if (Selected is { } s && (s.HitTest(p, tolerance) || Tool is null && s.Bounds.Contains(p))) return s;
         // Texto e passos são criados com um clique, então clicar sobre um existente o pega em vez de empilhar outro.
         if (Tool is not (null or ToolKind.Text or ToolKind.Step)) return null;
@@ -119,6 +124,13 @@ public sealed class AnnotationEditor
         FinishText();
         _document.Seal();
         _start = p;
+        if (Tool == ToolKind.ObjectEraser)
+        {
+            if (!canDraw) return false;
+            (_operation, _reach, SelectedId) = (Operation.Erase, reach, null);
+            if (ObjectAt(p, reach) is { } touched) _erased = _erased.Add(touched.Id);
+            return true;
+        }
         if (HandleAt(p, reach) is { } handle)
         {
             (_operation, _handle, _original) = (Operation.Resize, handle, Selected);
@@ -163,6 +175,11 @@ public sealed class AnnotationEditor
 
     public void PointerMove(PointD p, bool constrain)
     {
+        if (_operation == Operation.Erase)
+        {
+            EraseTo(p);
+            return;
+        }
         _draft = (_operation, _draft) switch
         {
             (Operation.Draw, LineAnnotation l) => l with { End = constrain ? Annotation.Snap45(_start, p) : p },
@@ -177,6 +194,22 @@ public sealed class AnnotationEditor
     }
 
     /// <summary>
+    /// Apaga o que estiver no caminho desde o último ponto. Áreas ocultadas e traduções ficam: passar por cima de uma seta
+    /// não pode revelar o que está sob a tarja. Elas saem com um clique direto.
+    /// </summary>
+    private void EraseTo(PointD p)
+    {
+        double tolerance = ToleranceDip * _reach;
+        int steps = Math.Max(1, (int)Math.Ceiling(_start.DistanceTo(p) / Math.Max(1, tolerance / 2)));
+        for (int i = 1; i <= steps; i++)
+        {
+            var at = new PointD(_start.X + (p.X - _start.X) * i / steps, _start.Y + (p.Y - _start.Y) * i / steps);
+            _erased = _erased.Union(_document.Items.Where(a => !a.Kind.IsRedaction() && a.Kind != ToolKind.Translation && a.HitTest(at, tolerance)).Select(a => a.Id));
+        }
+        _start = p;
+    }
+
+    /// <summary>
     /// O marca-texto é reto e Shift o libera; nos outros traços é o contrário. Depois de livre, o marca-texto
     /// continua livre, para soltar o Shift um instante antes do mouse não apagar o desenho.
     /// </summary>
@@ -185,6 +218,13 @@ public sealed class AnnotationEditor
 
     public void PointerUp()
     {
+        if (_operation == Operation.Erase)
+        {
+            var erased = _erased;
+            (_operation, _erased) = (Operation.None, []);
+            _document.Apply(all => all.RemoveAll(a => erased.Contains(a.Id)));
+            return;
+        }
         var (operation, draft) = (_operation, _draft);
         (_operation, _draft, _original) = (Operation.None, null, null);
         if (operation == Operation.None || draft is null) return;
@@ -196,7 +236,7 @@ public sealed class AnnotationEditor
     {
         if (!IsDragging) return false;
         if (_operation == Operation.Draw) SelectedId = null;
-        (_operation, _draft, _original) = (Operation.None, null, null);
+        (_operation, _draft, _original, _erased) = (Operation.None, null, null, []);
         return true;
     }
 

@@ -27,6 +27,49 @@ public class AnnotationTests
         return e;
     }
 
+    [Fact]
+    public void Borracha_apaga_objetos_inteiros_e_desfaz_em_um_passo()
+    {
+        var e = With(ToolKind.Rectangle);
+        Drag(e, new(10, 10), new(60, 60));
+        e.SelectTool(ToolKind.Pen);
+        Drag(e, new(100, 10), new(100, 90));
+        e.SelectTool(ToolKind.Line);
+        Drag(e, new(300, 10), new(300, 90));
+        var all = e.Visible;
+
+        e.SelectTool(ToolKind.ObjectEraser);
+        Assert.Null(e.StyleKind);
+        Drag(e, new(35, 35), new(36, 35)); // o meio de um retângulo vazio não encosta nele
+        Assert.Equal(all, e.Visible);
+
+        Drag(e, new(35, 35), new(200, 35)); // um movimento rápido ainda passa por tudo no caminho
+        Assert.Equal(ToolKind.Line, Assert.Single(e.Visible).Kind);
+        e.Undo();
+        Assert.Equal(all, e.Visible);
+
+        e.PointerDown(new(300, 50), 1, true, false);
+        Assert.Equal(2, e.Visible.Count);
+        Assert.True(e.Escape()); // Esc no meio do arrasto devolve o que foi tocado
+        Assert.Equal(all, e.Visible);
+        Assert.Equal(ToolKind.ObjectEraser, e.Tool);
+    }
+
+    [Fact]
+    public void Borracha_so_tira_uma_ocultacao_com_clique_direto()
+    {
+        var e = With(ToolKind.Bar);
+        Drag(e, new(0, 0), new(200, 100));
+        e.SelectTool(ToolKind.Arrow);
+        Drag(e, new(50, 50), new(150, 50));
+        e.SelectTool(ToolKind.ObjectEraser);
+        Drag(e, new(100, 50), new(120, 80));
+        Assert.Equal(ToolKind.Bar, Assert.Single(e.Visible).Kind);
+        e.PointerDown(new(100, 50), 1, true, false);
+        e.PointerUp();
+        Assert.Empty(e.Visible);
+    }
+
     [Theory]
     [InlineData(ToolKind.Arrow)]
     [InlineData(ToolKind.Line)]

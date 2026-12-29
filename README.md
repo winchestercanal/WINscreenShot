@@ -33,6 +33,8 @@ Aperte o atalho, selecione e pressione **Ctrl+C**. O caminho comum é só esse. 
 
 Seta, linha, retângulo, elipse, caneta, marca-texto, texto e passos numerados. Tudo pode ser movido, editado e desfeito sem limite. Use o scroll para ampliar em até 1600% e **Ctrl+P** para fixar a captura na tela.
 
+O **conta-gotas**, ao lado das cores, pega a cor exata de um pixel: clique nele e depois no pixel, ou arraste até lá, com uma lupa para acertar. A **borracha** apaga inteiro cada objeto que ela tocar.
+
 ### 🛡️ Esconda dados pessoais com uma tecla
 
 Pressione **H** e o app procura e-mail, telefone, CPF, CNPJ, CEP, endereço, cartão, chave Pix, IP, senhas e tokens. Você revisa antes de copiar.
@@ -95,6 +97,8 @@ Windows 11 de 64 bits. A tradução precisa de uma chave do DeepL ou do Ollama; 
 | Esconder dados sensíveis | **H** |
 | Selecionar texto da imagem | **O** |
 | Traduzir | **G** |
+| Conta-gotas | **I** |
+| Borracha de objetos | **W** |
 | Desfazer / refazer | **Ctrl+Z** / **Ctrl+Y** |
 | Sair | **Esc** |
 

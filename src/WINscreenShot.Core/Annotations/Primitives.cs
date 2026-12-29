@@ -28,7 +28,7 @@ public readonly record struct RectD(double Left, double Top, double Right, doubl
     public bool Contains(PointD p) => p.X >= Left && p.X <= Right && p.Y >= Top && p.Y <= Bottom;
 }
 
-public enum ToolKind { Arrow, Line, Rectangle, Ellipse, Pen, Highlighter, Text, Step, Blur, Mosaic, Bar, Eraser, Translation }
+public enum ToolKind { Arrow, Line, Rectangle, Ellipse, Pen, Highlighter, Text, Step, Blur, Mosaic, Bar, Eraser, Translation, ObjectEraser }
 
 public static class ToolKinds
 {

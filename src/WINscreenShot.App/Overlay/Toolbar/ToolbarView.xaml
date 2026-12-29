@@ -80,7 +80,9 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBox Width="72" Margin="6,0,0,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="24" MaxLength="7"
+                <Button Style="{StaticResource IconButton}" Width="28" Height="28" Margin="4,0,0,0" Content="&#xEF3C;" ToolTip="{x:Static r:Texts.TipEyedropper}"
+                        PreviewMouseLeftButtonDown="OnEyedropperDown" Command="{Binding SampleCommand}" />
+                <TextBox Width="72" Margin="4,0,0,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="24" MaxLength="7"
                          Text="{Binding Hex, UpdateSourceTrigger=LostFocus}" ToolTip="{x:Static r:Texts.OptionHex}"
                          Background="{DynamicResource BarHover}" Foreground="{DynamicResource BarText}" CaretBrush="{DynamicResource BarText}" BorderThickness="0" Padding="4,0">
                     <TextBox.Template>

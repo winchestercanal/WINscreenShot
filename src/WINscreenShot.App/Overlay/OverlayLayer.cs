@@ -219,12 +219,13 @@ public sealed class OverlayLayer : FrameworkElement
     private void DrawLens(DrawingContext dc, MonitorInfo view, DipRect full, PixelPoint cursor)
     {
         UpdateLens(cursor);
-        var color = _session!.Screen.ColorAt(cursor);
+        var color = _session!.ColorAt(cursor);
+        var format = _session.Sampling ? ColorFormat.Hex : _session.ColorFormat;
         var position = Text($"{cursor.X}, {cursor.Y}");
-        var hex = Text(color is { } shown ? ColorText.Format(shown, _session.ColorFormat) : "");
-        var tips = Text(_session.IsTextCapture ? Texts.LensTextTips : _session.IsTranslateCapture ? Texts.LensTranslateTips : _session.LeftClick == ClickAction.CopyColor ? Texts.LensTips : Texts.LensTipsWindow, 11);
+        var hex = Text(color is { } shown ? ColorText.Format(shown, format) : "");
+        var tips = Text(_session.Sampling ? Texts.LensSampleTips : _session.IsTextCapture ? Texts.LensTextTips : _session.IsTranslateCapture ? Texts.LensTranslateTips : _session.LeftClick == ClickAction.CopyColor ? Texts.LensTips : Texts.LensTipsWindow, 11);
         tips.SetForegroundBrush(TipBrush);
-        double textHeight = position.Height + hex.Height + tips.Height + Padding * 2, w = _session.ColorFormat == ColorFormat.Hex ? LensSize : WideLens, h = LensSize + textHeight; // largura fixa: o texto muda a cada pixel
+        double textHeight = position.Height + hex.Height + tips.Height + Padding * 2, w = format == ColorFormat.Hex ? LensSize : WideLens, h = LensSize + textHeight; // largura fixa: o texto muda a cada pixel
         var (x, y) = view.ToDip(cursor);
         double left = x + LensGap + w > full.Width ? x - LensGap - w : x + LensGap;
         double top = y + LensGap + h > full.Height ? y - LensGap - h : y + LensGap;
@@ -259,7 +260,7 @@ public sealed class OverlayLayer : FrameworkElement
         for (int y = -LensRadius; y <= LensRadius; y++)
             for (int x = -LensRadius; x <= LensRadius; x++, i += 4)
             {
-                var c = _session!.Screen.ColorAt(new(cursor.X + x, cursor.Y + y)) ?? default;
+                var c = _session!.ColorAt(new(cursor.X + x, cursor.Y + y)) ?? default;
                 (_lensData[i], _lensData[i + 1], _lensData[i + 2]) = (c.B, c.G, c.R);
             }
         _lens.WritePixels(new Int32Rect(0, 0, LensPixels, LensPixels), _lensData, LensPixels * 4, 0);

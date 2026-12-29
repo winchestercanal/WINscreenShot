@@ -174,6 +174,10 @@ public static class Texts
     public static string SensitiveEffectLabel => Get();
     public static string SensitiveEffectNote => Get();
     public static string AboutPrivacy => Get();
+    public static string ToolObjectEraser => Get();
+    public static string NoteObjectEraser => Get();
+    public static string TipEyedropper => Get();
+    public static string LensSampleTips => Get();
     public static string PageColors => Get();
     public static string ColorUnderMouse => Get();
     public static string ColorRecent => Get();

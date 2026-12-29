@@ -168,6 +168,73 @@ public class SelectionTests
         Assert.False(s.Escape());
     }
 
+    private static OverlaySession Selected()
+    {
+        var s = Session();
+        s.PointerDown(new(50, 50));
+        s.PointerUp(new(250, 250));
+        var data = s.Screen.Frames[0].Pixels.Data;
+        Array.Clear(data);
+        (data[(80 * 400 + 90) * 4 + 2], data[(80 * 400 + 90) * 4 + 1]) = (0x12, 0xAB);
+        return s;
+    }
+
+    [Fact]
+    public void Conta_gotas_por_clique_espera_o_pixel_e_nao_desenha()
+    {
+        var s = Selected();
+        s.Edit(a => a.SelectTool(ToolKind.Arrow));
+        PixelColor? picked = null;
+        s.BeginSampling(c => picked = c, new(200, 280));
+        s.PointerUp(new(201, 280)); // soltou no próprio botão
+        Assert.True(s.Sampling);
+        Assert.True(s.ShowMagnifier);
+        Assert.False(s.ShowToolbar);
+        s.PointerDown(new(60, 60));
+        s.PointerMove(new(90, 80)); // dá para ajustar antes de soltar
+        s.PointerUp(new(90, 80));
+        Assert.Equal("#12AB00", picked.ToString());
+        Assert.False(s.Sampling);
+        Assert.True(s.ShowToolbar);
+        Assert.Empty(s.Annotations.Visible);
+        Assert.Equal(ToolKind.Arrow, s.Annotations.Tool);
+    }
+
+    [Fact]
+    public void Conta_gotas_arrastado_escolhe_ao_soltar_e_ve_as_anotacoes()
+    {
+        var s = Selected();
+        PixelColor? picked = null;
+        s.BeginSampling(c => picked = c, new(200, 280));
+        s.PointerMove(new(150, 200));
+        s.PointerUp(new(90, 80));
+        Assert.Equal("#12AB00", picked.ToString());
+
+        s.Edit(a => a.SelectTool(ToolKind.Step));
+        s.PointerDown(new(100, 100));
+        s.PointerUp(new(100, 100));
+        s.Flatten = area => { var b = new PixelBuffer(area.Width, area.Height); b.Data.AsSpan().Fill(0x40); return b; };
+        s.BeginSampling(c => picked = c, new(200, 280));
+        s.PointerUp(new(90, 80));
+        Assert.Equal("#404040", picked.ToString());
+        s.BeginSampling(c => picked = c, new(200, 280));
+        s.PointerUp(new(10, 10)); // fora da seleção vale a tela
+        Assert.Equal("#000000", picked.ToString());
+    }
+
+    [Fact]
+    public void Esc_e_botao_direito_cancelam_o_conta_gotas_sem_fechar()
+    {
+        var s = Selected();
+        s.BeginSampling(_ => Assert.Fail("não deveria escolher"));
+        Assert.True(s.Escape());
+        Assert.False(s.Sampling);
+        s.BeginSampling(_ => Assert.Fail("não deveria escolher"));
+        s.RightClick(new(90, 80));
+        Assert.False(s.Sampling);
+        Assert.NotNull(s.Selection);
+    }
+
     [Fact]
     public void Clique_simples_copia_a_cor_e_nao_cria_selecao()
     {

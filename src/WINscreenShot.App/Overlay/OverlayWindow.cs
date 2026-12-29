@@ -47,6 +47,7 @@ public sealed class OverlayWindow : Window
         UseLayoutRounding = true;
         RenderOptions.SetBitmapScalingMode(_image, BitmapScalingMode.NearestNeighbor);
         Content = new Grid { Children = { _image, _layer, new Canvas { Children = { _text, _translation, _toolbar, _colors } } } };
+        _toolbar.EyedropperPressed += PressEyedropper;
         _handle = new WindowInteropHelper(this).EnsureHandle();
         SetAttribute(DWMWA_TRANSITIONS_FORCEDISABLED, true);
     }
@@ -120,7 +121,7 @@ public sealed class OverlayWindow : Window
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         if (_session is null) return;
-        LeaveTextBox();
+        if (!_session.Sampling) LeaveTextBox(); // o texto em digitação continua depois do conta-gotas
         _panning = false;
         _click = null;
         CaptureMouse();
@@ -133,6 +134,14 @@ public sealed class OverlayWindow : Window
         else _session?.PointerMove(MessagePosition, Constrain);
     }
 
+    /// <summary>A janela captura o mouse já no botão, para o arrasto terminar em qualquer pixel de qualquer monitor.</summary>
+    private void PressEyedropper()
+    {
+        if (_toolbar.DataContext is not ToolbarViewModel toolbar || !CaptureMouse()) return;
+        (_panning, _click) = (false, null);
+        toolbar.BeginSampling(MessagePosition);
+    }
+
     private bool IsOverPanel => _toolbar.IsMouseOver || _translation.IsMouseOver || _colors.IsMouseOver;
 
     /// <summary>Direito e do meio agem ao soltar: fechar a captura antes mandaria o fim do clique para o programa de baixo. Com zoom, arrastar com o do meio move a imagem.</summary>
@@ -140,7 +149,7 @@ public sealed class OverlayWindow : Window
     {
         base.OnMouseDown(e);
         if (e.ChangedButton is not (MouseButton.Middle or MouseButton.Right) || IsMouseCaptured || IsOverPanel || _session is not { } session || !CaptureMouse()) return;
-        LeaveTextBox();
+        if (!session.Sampling) LeaveTextBox();
         _click = (e.ChangedButton, MessagePosition);
         if (e.ChangedButton != MouseButton.Middle || !session.View.IsZoomed) return;
         _panning = true;
@@ -184,6 +193,12 @@ public sealed class OverlayWindow : Window
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (_session is { Sampling: true } sampling)
+        {
+            e.Handled = true;
+            if (key is Key.Escape or ToolbarViewModel.EyedropperKey) sampling.EndSampling();
+            return;
+        }
         if (Keyboard.FocusedElement is TextBox { IsReadOnly: true } read)
         {
             // Texto do painel: só copiar e selecionar tudo são dele; o resto são atalhos da captura.
@@ -220,6 +235,7 @@ public sealed class OverlayWindow : Window
         PlaceToolbar(_session, view);
         PlaceColors(_session);
         _text.Sync(Monitor!, view);
+        _text.IsHitTestVisible = !_session.Sampling;
         Cursor = _session.CursorShape switch
         {
             CursorShape.Text => Cursors.IBeam,
